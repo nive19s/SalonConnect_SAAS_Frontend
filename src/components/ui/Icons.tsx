@@ -12,3 +12,4 @@ export const Check = (p: IconProps) => (<svg {...base} {...p}><path d="M5 12.5l4
 export const Star = (p: IconProps) => (<svg {...base} fill="currentColor" stroke="none" {...p}><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z" /></svg>);
 export const Menu = (p: IconProps) => (<svg {...base} {...p}><path d="M4 8h16M4 16h16" /></svg>);
 export const Close = (p: IconProps) => (<svg {...base} {...p}><path d="M6 6l12 12M18 6L6 18" /></svg>);
+export const Bell = (p: IconProps) => (<svg {...base} {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>);

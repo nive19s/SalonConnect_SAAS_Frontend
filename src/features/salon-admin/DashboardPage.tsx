@@ -38,10 +38,10 @@ export default function DashboardPage() {
   const tasks: Task[] = [
     { label: 'Register your salon', state: 'done' },
     { label: 'Approval by Glamora', state: salon.status === 'ACTIVE' ? 'done' : 'waiting', note: salon.status === 'ACTIVE' ? undefined : status.title },
-    { label: 'Add a branch', state: branches.data && branches.data.length > 0 ? 'done' : 'todo', to: '/salon-admin/branches' },
-    { label: 'Add services', state: 'locked', note: 'Needs the service catalogue module' },
-    { label: 'Add beauticians', state: 'locked', note: 'Needs the staff module' },
-    { label: 'Link services to beauticians', state: 'locked', note: 'Needs the staff module' },
+    { label: 'Add a branch', state: branches.data && branches.data.length > 0 ? 'done' : 'todo', to: '/salon/branches' },
+    { label: 'Add services', state: 'todo', to: '/salon/services' },
+    { label: 'Invite team members', state: 'todo', to: '/salon/team' },
+    { label: 'Link services to beauticians', state: 'locked', note: 'Needs staff-service assignment support' },
     { label: 'Set working hours', state: 'locked', note: 'Needs the scheduling module' },
   ];
   const doneCount = tasks.filter((t) => t.state === 'done').length;

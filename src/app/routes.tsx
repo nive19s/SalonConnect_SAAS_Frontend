@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import MainLayout from '@/components/layout/MainLayout';
 import Spinner from '@/components/ui/Spinner';
-import { RequireAuth, RequirePlatformRole, RequireSalonMember } from '@/features/auth/guards';
+import { RequireAuth, RequireCustomer, RequirePlatformRole, RequireSalonMember } from '@/features/auth/guards';
 import HomePage from '@/pages/HomePage';
 
 // Home is in the main bundle (first paint). Every other area is its own chunk.
@@ -17,6 +17,8 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const PasswordPage = lazy(() => import('@/pages/PasswordPage'));
 const RegisterSalonPage = lazy(() => import('@/pages/RegisterSalonPage'));
+const AcceptInvitationPage = lazy(() => import('@/features/auth/AcceptInvitationPage'));
+const DashboardEntryPage = lazy(() => import('@/features/dashboard/DashboardEntryPage'));
 
 const accountPages = () => import('@/pages/AccountPages');
 const AccountLayout = named(accountPages, 'AccountLayout');
@@ -31,9 +33,9 @@ const SettingsPage = lazy(() => import('@/features/salon-admin/SettingsPage'));
 const adminPlaceholders = () => import('@/features/salon-admin/placeholders');
 const CalendarPage = named(adminPlaceholders, 'CalendarPage');
 const AppointmentsAdminPage = named(adminPlaceholders, 'AppointmentsAdminPage');
-const BeauticiansPage = named(adminPlaceholders, 'BeauticiansPage');
-const ServicesPage = named(adminPlaceholders, 'ServicesPage');
+const ServicesPage = lazy(() => import('@/features/salon-admin/ServicesPage'));
 const SchedulePage = named(adminPlaceholders, 'SchedulePage');
+const StaffPage = lazy(() => import('@/features/salon-admin/StaffPage'));
 
 const beauticianPages = () => import('@/features/salon-admin/BeauticianPages');
 const BeauticianLayout = named(beauticianPages, 'BeauticianLayout');
@@ -46,6 +48,11 @@ const PlatformOverview = named(platformPages, 'PlatformOverview');
 const PlatformSalons = named(platformPages, 'PlatformSalons');
 const PlatformCustomers = named(platformPages, 'PlatformCustomers');
 const PlatformReports = named(platformPages, 'PlatformReports');
+
+function LegacyPortalRedirect({ from, to }: { from: string; to: string }) {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={{ pathname: `${to}${pathname.slice(from.length)}`, search, hash }} replace />;
+}
 
 export default function AppRoutes() {
   return (
@@ -63,32 +70,53 @@ export default function AppRoutes() {
           <Route path="forgot-password" element={<PasswordPage mode="forgot" />} />
           <Route path="reset-password" element={<PasswordPage mode="reset" />} />
           <Route path="register-salon" element={<RegisterSalonPage />} />
+          <Route path="accept-invitation" element={<RequireAuth><AcceptInvitationPage /></RequireAuth>} />
+          <Route path="dashboard" element={<RequireAuth><DashboardEntryPage /></RequireAuth>} />
           <Route path="account" element={<RequireAuth><AccountLayout /></RequireAuth>}>
             <Route index element={<ProfilePage />} />
-            <Route path="appointments" element={<AppointmentsPage />} />
-            <Route path="appointments/:bookingId" element={<AppointmentDetailPage />} />
+            <Route path="appointments" element={<RequireCustomer><AppointmentsPage /></RequireCustomer>} />
+            <Route path="appointments/:bookingId" element={<RequireCustomer><AppointmentDetailPage /></RequireCustomer>} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 
-        {/* Salon team */}
-        <Route path="salon-admin" element={<RequireSalonMember><SalonAdminLayout /></RequireSalonMember>}>
+        {/* Salon management for owners, managers and receptionists; STAFF uses the staff portal. */}
+        <Route
+          path="salon"
+          element={
+            <RequireSalonMember roles={['OWNER', 'MANAGER', 'RECEPTIONIST']}>
+              <SalonAdminLayout />
+            </RequireSalonMember>
+          }
+        >
           <Route index element={<DashboardPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="appointments" element={<AppointmentsAdminPage />} />
-          <Route path="beauticians" element={<BeauticiansPage />} />
+          <Route path="team" element={<StaffPage />} />
+          <Route path="beauticians" element={<StaffPage />} />
           <Route path="services" element={<ServicesPage />} />
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="branches" element={<BranchesPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
-        <Route path="beautician" element={<RequireSalonMember roles={['STAFF']}><BeauticianLayout /></RequireSalonMember>}>
+        <Route path="salon-admin/*" element={<LegacyPortalRedirect from="/salon-admin" to="/salon" />} />
+
+        {/* Staff portal (STAFF access role; staff title is profile metadata). */}
+        <Route
+          path="staff"
+          element={
+            <RequireSalonMember roles={['STAFF']}>
+              <BeauticianLayout />
+            </RequireSalonMember>
+          }
+        >
           <Route index element={<BeauticianToday />} />
           <Route path="schedule" element={<BeauticianSchedule />} />
         </Route>
+        <Route path="beautician/*" element={<LegacyPortalRedirect from="/beautician" to="/staff" />} />
 
-        {/* Glamora staff */}
-        <Route path="platform" element={<RequirePlatformRole><PlatformLayout /></RequirePlatformRole>}>
+        {/* Glamora platform staff */}
+        <Route path="platform" element={<RequirePlatformRole roles={['PLATFORM_ADMIN']}><PlatformLayout /></RequirePlatformRole>}>
           <Route index element={<PlatformOverview />} />
           <Route path="salons" element={<PlatformSalons />} />
           <Route path="customers" element={<PlatformCustomers />} />

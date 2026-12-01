@@ -32,9 +32,7 @@ export default function ProfilePage() {
         ))}
       </dl>
       <div className="flex flex-wrap gap-3">
-        {me.memberships.length > 0 ? (
-          <Button to="/salon-admin">Open salon admin</Button>
-        ) : (
+        {me.memberships.length === 0 && !me.roles.includes('PLATFORM_ADMIN') && (
           <Button to="/register-salon" variant="outline">List your salon</Button>
         )}
         <Button variant="outline" onClick={() => void logout()}>Log out</Button>

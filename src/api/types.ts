@@ -31,6 +31,7 @@ export interface TokenResponse {
 export interface MembershipView {
   salonBusinessId: string;
   role: SalonRole;
+  staffTitle: string | null;
   branchIds: string[];
 }
 
@@ -111,4 +112,100 @@ export interface Branch {
   contactEmail: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   published: boolean;
+}
+
+export interface ServiceCategory {
+  id: string;
+  name: string;
+  description: string | null;
+  active: boolean;
+  version: number;
+}
+
+export interface ServiceCategoryRequest {
+  name: string;
+  description?: string;
+}
+
+export interface UpdateServiceCategoryRequest extends ServiceCategoryRequest {
+  active: boolean;
+}
+
+export interface SalonService {
+  id: string;
+  serviceCategoryId: string | null;
+  name: string;
+  description: string | null;
+  defaultDurationMinutes: number;
+  active: boolean;
+  version: number;
+}
+
+export interface CreateSalonServiceRequest {
+  serviceCategoryId?: string;
+  name: string;
+  description?: string;
+  defaultDurationMinutes: number;
+}
+
+export interface UpdateSalonServiceRequest extends CreateSalonServiceRequest {
+  active: boolean;
+}
+
+export interface BranchOffering {
+  id: string;
+  branchId: string;
+  serviceId: string;
+  price: number;
+  currencyCode: string;
+  durationMinutes: number;
+  preparationBufferMinutes: number;
+  cleanupBufferMinutes: number;
+  active: boolean;
+  version: number;
+}
+
+export interface BranchOfferingRequest {
+  price: number;
+  currencyCode: string;
+  durationMinutes: number;
+  preparationBufferMinutes: number;
+  cleanupBufferMinutes: number;
+}
+
+export interface SalonMember {
+  userId: string;
+  salonBusinessId: string;
+  role: SalonRole;
+  status: string;
+  staffTitle: string | null;
+  branchIds: string[];
+}
+
+export interface MembershipInvitationSummary {
+  id: string;
+  email: string;
+  role: SalonRole;
+  staffTitle: string | null;
+  branchIds: string[];
+  expiresAt: string;
+}
+
+export interface CreatedMembershipInvitation extends MembershipInvitationSummary {
+  token: string;
+}
+
+export interface InviteSalonMemberRequest {
+  email: string;
+  role: SalonRole;
+  staffTitle?: string;
+  branchIds: string[];
+}
+
+export interface PlatformSalonPage {
+  items: SalonBusiness[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
 }

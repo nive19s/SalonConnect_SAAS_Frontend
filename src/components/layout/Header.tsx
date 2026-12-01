@@ -5,20 +5,56 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import Button from '@/components/ui/Button';
 import Container from '@/components/ui/Container';
 import { Close, Menu } from '@/components/ui/Icons';
+import NotificationsControl from './NotificationsControl';
+import { getStoredActiveSalonId } from '@/lib/activeSalonStorage';
+import { initials, userRoleLabel } from '@/lib/identity';
+
+function ProfileIdentity({ fullName, role }: { fullName: string; role: string }) {
+  return (
+    <Link
+      to="/account"
+      aria-label={`Profile for ${fullName}, ${role}`}
+      className="flex items-center gap-2"
+    >
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-paper"
+      >
+        {initials(fullName)}
+      </span>
+      <span className="grid text-left leading-tight">
+        <span className="max-w-36 truncate text-sm font-medium">{fullName}</span>
+        <span className="max-w-36 truncate text-xs text-ash">{role}</span>
+      </span>
+    </Link>
+  );
+}
 
 export default function Header() {
   const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
+  const [activeSalonId, setActiveSalonId] = useState<string | null>(getStoredActiveSalonId);
+  const { pathname, search } = useLocation();
+  const requestedSalonId = new URLSearchParams(search).get('salonBusinessId');
   const { status, me, logout } = useAuth();
   const signedIn = status === 'authenticated';
-  const hasSalon = (me?.memberships.length ?? 0) > 0;
-  const isStaff = me?.roles.some((r) => r.startsWith('PLATFORM_')) ?? false;
+  const roleLabel = me ? userRoleLabel(me, activeSalonId) : 'Account';
+  const isPlatformAdmin = me?.roles.includes('PLATFORM_ADMIN') ?? false;
+  const isNonCustomer = Boolean(me && (isPlatformAdmin || me.memberships.length > 0));
+  const dashboardTo = isPlatformAdmin ? '/platform' : '/dashboard';
+  const primaryAction = isNonCustomer ? null : { to: '/salons', label: 'Book now' };
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+    setActiveSalonId(requestedSalonId ?? getStoredActiveSalonId());
+  }, [pathname, requestedSalonId]);
 
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = '';
@@ -33,30 +69,80 @@ export default function Header() {
           Glamora
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-10 md:flex">
-          {site.nav.map((item) => (
-            <NavLink key={item.label} to={item.to} className="link-underline pb-1 text-sm font-medium">
-              {item.label}
-            </NavLink>
-          ))}
+        <nav
+          id="mobile-menu"
+          aria-label="Main"
+          className={`${open ? 'flex' : 'hidden'} absolute left-0 right-0 top-full z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-paper shadow-lg lg:static lg:flex lg:max-h-none lg:flex-1 lg:items-center lg:gap-8 lg:overflow-visible lg:border-0 lg:bg-transparent lg:shadow-none`}
+        >
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-5 py-3 sm:py-4 lg:w-auto lg:flex-1 lg:flex-row lg:items-center lg:justify-center lg:gap-10 lg:px-0 lg:py-0">
+            {site.nav.map((item) => (
+              <NavLink
+                key={item.label}
+                to={item.to}
+                className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl lg:border-0 lg:py-1 lg:font-sans lg:text-sm lg:font-medium"
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            {signedIn && me ? (
+              <>
+                <NavLink
+                  to={dashboardTo}
+                  className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl lg:border-0 lg:py-1 lg:font-sans lg:text-sm lg:font-medium"
+                >
+                  Dashboard
+                </NavLink>
+                <div className="flex flex-col gap-1 lg:hidden">
+                  <div className="border-b border-line py-3">
+                    <ProfileIdentity fullName={me.fullName} role={roleLabel} />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    className="mt-3"
+                    onClick={() => void logout()}
+                  >
+                    Log out
+                  </Button>
+                </div>
+              </>
+            ) : (
+              status !== 'loading' && (
+                <NavLink
+                  to="/login"
+                  className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl lg:border-0 lg:py-1 lg:font-sans lg:text-sm lg:font-medium"
+                >
+                  Log in
+                </NavLink>
+              )
+            )}
+            {primaryAction && (
+              <Button to={primaryAction.to} size="md" className="mt-2 lg:hidden">
+                {primaryAction.label}
+              </Button>
+            )}
+          </div>
         </nav>
 
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-6 md:flex">
-            {signedIn ? (
-              <>
-                {hasSalon && <Link to="/salon-admin" className="link-underline text-sm font-medium">Salon admin</Link>}
-                {isStaff && <Link to="/platform" className="link-underline text-sm font-medium">Platform</Link>}
-                <Link to="/account" className="link-underline text-sm font-medium">{me?.fullName.split(' ')[0] ?? 'Account'}</Link>
-              </>
-            ) : (
-              status !== 'loading' && <Link to="/login" className="link-underline text-sm font-medium">Log in</Link>
-            )}
-          </div>
-          <Button to="/salons" size="md" className="hidden sm:inline-flex">Book now</Button>
+          {signedIn && me && (
+            <div className="hidden lg:block">
+              <NotificationsControl />
+            </div>
+          )}
+          {primaryAction && (
+            <Button to={primaryAction.to} size="md" className="hidden lg:inline-flex">
+              {primaryAction.label}
+            </Button>
+          )}
+          {signedIn && me && (
+            <div className="hidden lg:block">
+              <ProfileIdentity fullName={me.fullName} role={roleLabel} />
+            </div>
+          )}
           <button
             type="button"
-            className="-mr-2 p-2 md:hidden"
+            className="-mr-2 p-2 lg:hidden"
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
             aria-controls="mobile-menu"
@@ -66,27 +152,6 @@ export default function Header() {
           </button>
         </div>
       </Container>
-
-      {open && (
-        <div id="mobile-menu" className="absolute left-0 right-0 top-full z-50 max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-paper shadow-lg md:hidden">
-          <Container as="nav" aria-label="Mobile" className="flex flex-col gap-1 py-3 sm:py-4">
-            {site.nav.map((item) => (
-              <Link key={item.label} to={item.to} className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl">{item.label}</Link>
-            ))}
-            {signedIn ? (
-              <>
-                <Link to="/account" className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl">My account</Link>
-                {hasSalon && <Link to="/salon-admin" className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl">Salon admin</Link>}
-                {isStaff && <Link to="/platform" className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl">Platform</Link>}
-                <Button variant="outline" size="md" className="mt-3" onClick={() => void logout()}>Log out</Button>
-              </>
-            ) : (
-              <Link to="/login" className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl">Log in</Link>
-            )}
-            <Button to="/salons" size="md" className="mt-2 sm:h-12">Book now</Button>
-          </Container>
-        </div>
-      )}
     </header>
   );
 }

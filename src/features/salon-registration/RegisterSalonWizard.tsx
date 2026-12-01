@@ -98,7 +98,7 @@ export default function RegisterSalonWizard() {
           Glamora will review your details. You will be able to take bookings once your salon is approved and setup is complete.
           You can keep setting up while you wait.
         </p>
-        <Button className="mt-10" size="lg" onClick={() => navigate('/salon-admin')}>Go to salon admin</Button>
+        <Button className="mt-10" size="lg" onClick={() => navigate('/dashboard')}>Go to dashboard</Button>
       </div>
     );
   }
@@ -182,7 +182,7 @@ export default function RegisterSalonWizard() {
         )}
       </div>
 
-      <p className="mt-12 text-sm text-ash">Already registered a salon? <Link to="/salon-admin" className="link-underline text-ink">Go to salon admin</Link></p>
+      <p className="mt-12 text-sm text-ash">Already registered a salon? <Link to="/dashboard" className="link-underline text-ink">Go to dashboard</Link></p>
     </div>
   );
 }

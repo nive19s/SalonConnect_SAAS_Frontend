@@ -22,9 +22,12 @@ on macOS/Linux; see the backend README). Without it, the public marketplace stil
 | Area | Source |
 |---|---|
 | Register, log in, log out, session restore, `/me` | **Real API** |
-| List your salon (account, business, branch), salon dashboard, branches, settings | **Real API** |
-| Marketplace, salon pages, booking flow, my appointments | Mock (`src/mocks/marketplaceApi.ts`) until the backend modules ship |
-| Salon calendar, appointments, beauticians, services, schedule, beautician and platform areas | Placeholder pages that say what they are waiting for |
+| Salon registration, business details, branches | **Real API** |
+| Service categories, services, branch offerings and prices | **Real API** |
+| Salon members, invitations, invitation acceptance | **Real API**; invitation links must be shared manually |
+| Platform salon review actions | **Real API**; requires `PLATFORM_ADMIN` |
+| Marketplace, salon pages, booking flow, my appointments | Mock (`src/mocks/marketplaceApi.ts`) until public discovery and booking APIs ship |
+| Calendar, appointments, beautician schedules, reports and customer administration | Placeholder; backend APIs are not available yet |
 
 See `docs/BACKEND_GAPS.md` for what the backend still needs.
 
@@ -34,11 +37,14 @@ See `docs/BACKEND_GAPS.md` for what the backend still needs.
 |---|---|---|
 | `/` `/salons` `/salons/:id` `/salons/:id/book` | everyone | Public site and booking |
 | `/login` `/register` `/forgot-password` | everyone | Auth |
+| `/accept-invitation` | signed in | Accept a salon membership invitation |
 | `/register-salon` | everyone | Salon registration wizard (saves a draft) |
+| `/dashboard` | signed in | Role-aware dashboard entry; lets members choose a salon |
 | `/account` `/account/appointments` | signed in | Profile and appointments |
-| `/salon-admin/*` | salon members, menu filtered by role | Dashboard, branches, settings and placeholders |
-| `/beautician/*` | STAFF members | Placeholders |
-| `/platform/*` | platform staff | Placeholders |
+| `/salon/*` | salon owners, managers and receptionists; menu filtered by role | Salon dashboard, branches, settings, services and team |
+| `/staff/*` | STAFF members | Staff schedule placeholders |
+| `/salon-admin/*` `/beautician/*` | legacy route aliases | Redirect to the role-based salon or staff portal |
+| `/platform/*` | platform admins | Salon review; other platform tools are placeholders |
 
 ## Structure
 
@@ -82,9 +88,9 @@ in `src/data/media.js`; it is skipped for reduced-motion and Data Saver visitors
 - Fonts use `display=swap` with preconnect. Photos use `srcset`, lazy loading and `decoding=async`; only the hero image loads eagerly.
 - The marquee is pure CSS.
 
-## Connecting the remaining modules
+## Remaining backend dependencies
 
-Replace the functions in `src/services/api.js` (`getSalons`, `getSalon`, `getServices`, `getStylists`, `getSlots`, `createBooking`) with real HTTP calls. Availability should be computed server-side; `lib/slots.js` is only a mock.
+Public salon search/profiles, staff schedules, availability, bookings, payments, email verification, and password reset are not available in the backend yet. The related public marketplace and booking flows remain mocked; account appointments, calendar, scheduling, reports, and customer-administration screens remain placeholders. Keep these flows clearly marked as demo/unavailable until their APIs ship.
 
 ## Next steps
 

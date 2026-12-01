@@ -13,7 +13,7 @@ export const site = {
     ],
     business: [
       { label: 'List your salon', to: '/register-salon' },
-      { label: 'Salon admin', to: '/salon-admin' },
+      { label: 'Salon dashboard', to: '/dashboard' },
     ],
   },
 };

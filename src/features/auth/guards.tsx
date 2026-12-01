@@ -5,6 +5,7 @@ import Spinner from '@/components/ui/Spinner';
 import Button from '@/components/ui/Button';
 import { useAuth } from './AuthProvider';
 import type { PlatformRole, SalonRole } from '@/api/types';
+import { isCustomerAccount } from '@/lib/identity';
 
 function Loading() {
   return <Container><Spinner label="Checking your session" /></Container>;
@@ -41,6 +42,44 @@ export function RequireSalonMember({ children, roles }: { children: ReactNode; r
       )}
     </RequireAuth>
   );
+}
+
+/** Customer accounts only. Parent routes should enforce authentication. */
+export function RequireCustomer({ children }: { children: ReactNode }) {
+  const { me } = useAuth();
+  return me && isCustomerAccount(me) ? <>{children}</> : <Navigate to="/account" replace />;
+}
+
+/**
+ * Redirect a signed-in user to their role-appropriate home page after login.
+ * - PLATFORM_ADMIN → /platform
+ * - Salon OWNER / MANAGER / RECEPTIONIST → /dashboard
+ * - Salon STAFF → /dashboard
+ * - Otherwise → /account
+ */
+export function RoleRedirect() {
+  const { status, me } = useAuth();
+  const location = useLocation();
+  const from = (location.state as { from?: Location })?.from?.pathname;
+
+  if (status === 'loading') return <Loading />;
+  if (status === 'anonymous') return <Navigate to="/login" replace />;
+
+  // If there's a "from" location (user was redirected to login), go back there
+  if (from && from !== '/login' && from !== '/register') {
+    return <Navigate to={from} replace />;
+  }
+
+  if (!me) return <Loading />;
+
+  if (me.roles.includes('PLATFORM_ADMIN')) return <Navigate to="/platform" replace />;
+
+  const membership = me.memberships[0];
+  if (membership) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Navigate to="/account" replace />;
 }
 
 /** Platform staff only (admin, support, finance). */

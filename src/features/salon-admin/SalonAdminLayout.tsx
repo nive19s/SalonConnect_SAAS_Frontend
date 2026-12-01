@@ -3,15 +3,25 @@ import { ActiveSalonProvider, useActiveSalon } from './ActiveSalon';
 import type { SalonPermission } from '@/lib/permissions';
 
 const NAV: (PortalNavItem & { needs: SalonPermission })[] = [
-  { label: 'Dashboard', to: '/salon-admin', end: true, needs: 'VIEW_BUSINESS' },
-  { label: 'Calendar', to: '/salon-admin/calendar', needs: 'VIEW_ALL_BOOKINGS' },
-  { label: 'Appointments', to: '/salon-admin/appointments', needs: 'VIEW_ALL_BOOKINGS' },
-  { label: 'Beauticians', to: '/salon-admin/beauticians', needs: 'MANAGE_STAFF_SCHEDULES' },
-  { label: 'Services', to: '/salon-admin/services', needs: 'MANAGE_CATALOGUE' },
-  { label: 'Schedule', to: '/salon-admin/schedule', needs: 'MANAGE_STAFF_SCHEDULES' },
-  { label: 'Branches', to: '/salon-admin/branches', needs: 'VIEW_BUSINESS' },
-  { label: 'Settings', to: '/salon-admin/settings', needs: 'VIEW_BUSINESS' },
+  { label: 'Dashboard',    to: '/salon',              end: true,  needs: 'VIEW_BUSINESS' },
+  { label: 'Calendar',     to: '/salon/calendar',                 needs: 'VIEW_ALL_BOOKINGS' },
+  { label: 'Appointments', to: '/salon/appointments',             needs: 'VIEW_ALL_BOOKINGS' },
+  { label: 'Team',         to: '/salon/team',                     needs: 'MANAGE_MEMBERS' },
+  { label: 'Services',     to: '/salon/services',                 needs: 'MANAGE_CATALOGUE' },
+  { label: 'Schedule',     to: '/salon/schedule',                 needs: 'MANAGE_STAFF_SCHEDULES' },
+  { label: 'Branches',     to: '/salon/branches',                 needs: 'MANAGE_BRANCHES' },
+  { label: 'Settings',     to: '/salon/settings',                 needs: 'MANAGE_BUSINESS' },
 ];
+
+/** Human-readable label for the portal title based on the user's highest role. */
+function portalTitle(role: string): string {
+  switch (role) {
+    case 'OWNER':       return 'Salon owner';
+    case 'MANAGER':     return 'Salon manager';
+    case 'RECEPTIONIST': return 'Receptionist';
+    default:            return 'Salon';
+  }
+}
 
 function Switcher() {
   const { membership, options, setActive } = useActiveSalon();
@@ -35,8 +45,14 @@ function Switcher() {
 }
 
 function Shell() {
-  const { can } = useActiveSalon();
-  return <PortalLayout title="Salon admin" nav={NAV.filter((n) => can(n.needs))} switcher={<Switcher />} />;
+  const { can, membership } = useActiveSalon();
+  return (
+    <PortalLayout
+      title={portalTitle(membership.role)}
+      nav={NAV.filter((n) => can(n.needs))}
+      switcher={<Switcher />}
+    />
+  );
 }
 
 export default function SalonAdminLayout() {
