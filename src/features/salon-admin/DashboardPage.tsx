@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { catalogueApi } from '@/api/catalogue.api';
+import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
 import type { SalonBusinessStatus } from '@/api/types';
 import Spinner from '@/components/ui/Spinner';
@@ -26,11 +28,34 @@ interface Task {
 
 export default function DashboardPage() {
   useDocumentTitle('Salon dashboard');
-  const { salon, salonLoading, membership } = useActiveSalon();
+  const { salon, salonLoading, membership, can } = useActiveSalon();
   const branches = useQuery({
     queryKey: ['branches', membership.salonBusinessId],
     queryFn: () => salonApi.listBranches(membership.salonBusinessId),
   });
+  const members = useQuery({
+    queryKey: ['members', membership.salonBusinessId],
+    queryFn: () => membersApi.listMembers(membership.salonBusinessId),
+    enabled: can('MANAGE_STAFF_SCHEDULES'),
+  });
+  const manageableBranches = (branches.data ?? []).filter((branch) =>
+    branch.status === 'ACTIVE'
+    && (membership.role !== 'MANAGER'
+      || membership.branchIds.length === 0
+      || membership.branchIds.includes(branch.id)));
+  const eligibilityQueries = useQueries({
+    queries: can('MANAGE_STAFF_SCHEDULES')
+      ? manageableBranches.map((branch) => ({
+        queryKey: ['staff-service-eligibilities', membership.salonBusinessId, branch.id],
+        queryFn: () => catalogueApi.listStaffServiceEligibilities(membership.salonBusinessId, branch.id),
+      }))
+      : [],
+  });
+  const activeStaffIds = new Set((members.data ?? [])
+    .filter((member) => member.role === 'STAFF' && member.status === 'ACTIVE')
+    .map((member) => member.userId));
+  const hasServiceAssignments = eligibilityQueries.some((query) =>
+    query.data?.some((eligibility) => activeStaffIds.has(eligibility.staffUserId))) ?? false;
 
   if (salonLoading || !salon) return <Spinner label="Loading your salon" />;
 
@@ -41,7 +66,12 @@ export default function DashboardPage() {
     { label: 'Add a branch', state: branches.data && branches.data.length > 0 ? 'done' : 'todo', to: '/salon/branches' },
     { label: 'Add services', state: 'todo', to: '/salon/services' },
     { label: 'Invite team members', state: 'todo', to: '/salon/team' },
-    { label: 'Link services to beauticians', state: 'locked', note: 'Needs staff-service assignment support' },
+    {
+      label: 'Link services to staff',
+      state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasServiceAssignments ? 'done' : 'todo',
+      to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/staff#service-links' : undefined,
+      note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must assign services.',
+    },
     { label: 'Set working hours', state: 'locked', note: 'Needs the scheduling module' },
   ];
   const doneCount = tasks.filter((t) => t.state === 'done').length;
@@ -54,6 +84,9 @@ export default function DashboardPage() {
       </header>
 
       <Notice tone="info"><strong>{status.title}.</strong> {status.body}</Notice>
+      {can('MANAGE_STAFF_SCHEDULES') && (members.isError || eligibilityQueries.some((query) => query.isError)) && (
+        <Notice>We could not load staff service setup progress. Please try again.</Notice>
+      )}
 
       <section aria-labelledby="checklist">
         <div className="flex items-baseline justify-between">

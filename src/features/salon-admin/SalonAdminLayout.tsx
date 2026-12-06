@@ -7,6 +7,7 @@ const NAV: (PortalNavItem & { needs: SalonPermission })[] = [
   { label: 'Calendar',     to: '/salon/calendar',                 needs: 'VIEW_ALL_BOOKINGS' },
   { label: 'Appointments', to: '/salon/appointments',             needs: 'VIEW_ALL_BOOKINGS' },
   { label: 'Team',         to: '/salon/team',                     needs: 'MANAGE_MEMBERS' },
+  { label: 'Staff',        to: '/salon/staff',                     needs: 'MANAGE_STAFF_SCHEDULES' },
   { label: 'Services',     to: '/salon/services',                 needs: 'MANAGE_CATALOGUE' },
   { label: 'Schedule',     to: '/salon/schedule',                 needs: 'MANAGE_STAFF_SCHEDULES' },
   { label: 'Branches',     to: '/salon/branches',                 needs: 'MANAGE_BRANCHES' },

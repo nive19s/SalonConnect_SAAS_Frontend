@@ -201,7 +201,11 @@ export default function StaffPage() {
               {visibleMembers.map((member) => (
                 <li key={member.userId} className="flex flex-wrap items-center justify-between gap-4 p-4">
                   <div>
-                    <p className="font-medium">{member.userId} <span className="text-xs text-ash">· {member.staffTitle ?? ROLE_LABELS[member.role]} · {member.status}</span></p>
+                    <p className="font-medium">
+                      {member.fullName?.trim() || member.email || member.userId}
+                      <span className="text-xs text-ash"> · {member.staffTitle ?? ROLE_LABELS[member.role]} · {member.status}</span>
+                    </p>
+                    {member.email && <p className="mt-1 text-sm text-ash">{member.email}</p>}
                     <p className="mt-1 text-sm text-ash">{member.branchIds.length ? member.branchIds.map((id) => branchNames.get(id) ?? id).join(', ') : 'All branches'}</p>
                   </div>
                   <Button variant="outline" disabled={revokeMember.isPending} onClick={() => {

@@ -229,12 +229,15 @@ export interface BranchOfferingRequest {
 }
 
 export interface SalonMember {
+  membershipId: string;
   userId: string;
-  salonBusinessId: string;
+  fullName: string | null;
+  email: string | null;
   role: SalonRole;
   status: string;
   staffTitle: string | null;
   branchIds: string[];
+  since: string;
 }
 
 export interface MembershipInvitationSummary {
@@ -257,6 +260,22 @@ export interface InviteSalonMemberRequest {
   role: SalonRole;
   staffTitle?: string;
   branchIds: string[];
+}
+
+export interface StaffServiceEligibility {
+  id: string;
+  branchId: string;
+  staffUserId: string;
+  serviceId: string;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  active: boolean;
+  version: number;
+}
+
+export interface StaffServiceEligibilityRequest {
+  effectiveFrom: string;
+  effectiveUntil?: string;
 }
 
 export interface PlatformSalonPage {

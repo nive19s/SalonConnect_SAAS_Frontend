@@ -6,6 +6,8 @@ import type {
   SalonService,
   ServiceCategory,
   ServiceCategoryRequest,
+  StaffServiceEligibility,
+  StaffServiceEligibilityRequest,
   UpdateSalonServiceRequest,
   UpdateServiceCategoryRequest,
 } from './types';
@@ -38,4 +40,16 @@ export const catalogueApi = {
     request<BranchOffering>(`${root(salonId)}/branches/${branchId}/services/${serviceId}`, { method: 'PUT', body }),
   deactivateBranchOffering: (salonId: string, branchId: string, serviceId: string, body: BranchOfferingRequest) =>
     request<BranchOffering>(`${root(salonId)}/branches/${branchId}/services/${serviceId}`, { method: 'PUT', body }),
+  listStaffServiceEligibilities: (salonId: string, branchId: string) =>
+    request<StaffServiceEligibility[]>(`${root(salonId)}/branches/${branchId}/staff-service-eligibilities`),
+  assignStaffToService: (salonId: string, branchId: string, staffUserId: string, serviceId: string, body: StaffServiceEligibilityRequest) =>
+    request<StaffServiceEligibility>(
+      `${root(salonId)}/branches/${branchId}/staff/${staffUserId}/services/${serviceId}/eligibility`,
+      { method: 'PUT', body },
+    ),
+  removeStaffServiceEligibility: (salonId: string, branchId: string, staffUserId: string, serviceId: string) =>
+    request<void>(
+      `${root(salonId)}/branches/${branchId}/staff/${staffUserId}/services/${serviceId}/eligibility`,
+      { method: 'DELETE' },
+    ),
 };

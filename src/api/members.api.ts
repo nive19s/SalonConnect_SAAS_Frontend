@@ -3,6 +3,7 @@ import type {
   CreatedMembershipInvitation,
   InviteSalonMemberRequest,
   MembershipInvitationSummary,
+  MembershipView,
   SalonMember,
 } from './types';
 
@@ -19,7 +20,7 @@ export const membersApi = {
   revokeMember: (salonId: string, memberUserId: string) =>
     request<void>(`${root(salonId)}/${memberUserId}`, { method: 'DELETE' }),
   acceptInvitation: (token: string) =>
-    request<SalonMember>('/api/v1/me/membership-invitations/accept', {
+    request<MembershipView>('/api/v1/me/membership-invitations/accept', {
       method: 'POST',
       body: { token },
     }),
