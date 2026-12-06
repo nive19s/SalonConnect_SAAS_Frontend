@@ -34,7 +34,7 @@ const adminPlaceholders = () => import('@/features/salon-admin/placeholders');
 const CalendarPage = named(adminPlaceholders, 'CalendarPage');
 const AppointmentsAdminPage = named(adminPlaceholders, 'AppointmentsAdminPage');
 const ServicesPage = lazy(() => import('@/features/salon-admin/ServicesPage'));
-const SchedulePage = named(adminPlaceholders, 'SchedulePage');
+const SchedulePage = lazy(() => import('@/features/salon-admin/SchedulePage'));
 const StaffPage = lazy(() => import('@/features/salon-admin/StaffPage'));
 const StaffServicesPage = lazy(() => import('@/features/salon-admin/StaffServicesPage'));
 
@@ -97,7 +97,7 @@ export default function AppRoutes() {
           <Route path="staff" element={<RequireSalonMember roles={['OWNER', 'MANAGER']}><StaffServicesPage /></RequireSalonMember>} />
           <Route path="beauticians" element={<Navigate to="/salon/staff" replace />} />
           <Route path="services" element={<ServicesPage />} />
-          <Route path="schedule" element={<SchedulePage />} />
+          <Route path="schedule" element={<RequireSalonMember roles={['OWNER', 'MANAGER']}><SchedulePage /></RequireSalonMember>} />
           <Route path="branches" element={<BranchesPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>

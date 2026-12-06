@@ -278,6 +278,33 @@ export interface StaffServiceEligibilityRequest {
   effectiveUntil?: string;
 }
 
+export type WeekDay =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY';
+
+export interface WorkingTimeRange {
+  dayOfWeek: WeekDay;
+  start: string;
+  end: string;
+}
+
+export interface TeamStaffWorkingHours {
+  staffUserId: string;
+  fullName: string | null;
+  staffTitle: string | null;
+  ranges: WorkingTimeRange[];
+  editable: boolean;
+}
+
+export interface TeamStaffWorkingHoursRequest {
+  ranges: WorkingTimeRange[];
+}
+
 export interface PlatformSalonPage {
   items: SalonBusiness[];
   page: number;

@@ -3,6 +3,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { catalogueApi } from '@/api/catalogue.api';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
+import { staffScheduleApi } from '@/api/staff-schedule.api';
 import type { SalonBusinessStatus } from '@/api/types';
 import Spinner from '@/components/ui/Spinner';
 import { Notice } from '@/components/ui/Form';
@@ -51,11 +52,21 @@ export default function DashboardPage() {
       }))
       : [],
   });
+  const workingHoursQueries = useQueries({
+    queries: can('MANAGE_STAFF_SCHEDULES')
+      ? manageableBranches.map((branch) => ({
+        queryKey: ['team-working-hours', membership.salonBusinessId, branch.id],
+        queryFn: () => staffScheduleApi.listTeamWorkingHours(membership.salonBusinessId, branch.id),
+      }))
+      : [],
+  });
   const activeStaffIds = new Set((members.data ?? [])
     .filter((member) => member.role === 'STAFF' && member.status === 'ACTIVE')
     .map((member) => member.userId));
   const hasServiceAssignments = eligibilityQueries.some((query) =>
     query.data?.some((eligibility) => activeStaffIds.has(eligibility.staffUserId))) ?? false;
+  const hasWorkingHours = workingHoursQueries.some((query) =>
+    query.data?.some((staff) => staff.ranges.length > 0)) ?? false;
 
   if (salonLoading || !salon) return <Spinner label="Loading your salon" />;
 
@@ -72,7 +83,12 @@ export default function DashboardPage() {
       to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/staff#service-links' : undefined,
       note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must assign services.',
     },
-    { label: 'Set working hours', state: 'locked', note: 'Needs the scheduling module' },
+    {
+      label: 'Set working hours',
+      state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasWorkingHours ? 'done' : 'todo',
+      to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/schedule' : undefined,
+      note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must set working hours.',
+    },
   ];
   const doneCount = tasks.filter((t) => t.state === 'done').length;
 
@@ -84,8 +100,12 @@ export default function DashboardPage() {
       </header>
 
       <Notice tone="info"><strong>{status.title}.</strong> {status.body}</Notice>
-      {can('MANAGE_STAFF_SCHEDULES') && (members.isError || eligibilityQueries.some((query) => query.isError)) && (
-        <Notice>We could not load staff service setup progress. Please try again.</Notice>
+      {can('MANAGE_STAFF_SCHEDULES') && (
+        members.isError
+        || eligibilityQueries.some((query) => query.isError)
+        || workingHoursQueries.some((query) => query.isError)
+      ) && (
+        <Notice>We could not load staff setup progress. Please try again.</Notice>
       )}
 
       <section aria-labelledby="checklist">

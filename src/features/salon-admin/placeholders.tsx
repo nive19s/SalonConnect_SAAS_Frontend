@@ -6,6 +6,3 @@ export const CalendarPage = () => (
 export const AppointmentsAdminPage = () => (
   <ComingSoon title="Appointments" description="Handle booking requests and see every appointment." needs="the booking module" planned={['Accept or reject pending requests', 'Check in, start and complete visits', 'Mark no-shows']} />
 );
-export const SchedulePage = () => (
-  <ComingSoon title="Schedule" description="Set working hours, breaks and time off." needs="the scheduling module" planned={['Weekly hours per branch and beautician', 'Block time off and holidays', 'Booking rules: notice, cancel limits, booking window']} />
-);
