@@ -1,36 +1,25 @@
 import { Link } from 'react-router-dom';
-import { categories } from '@/data/services';
-import Img from '@/components/ui/Img';
-import type { Salon } from '@/types/domain';
-import Stars from '@/components/ui/Stars';
+import type { PublicSalonSearchResult } from '@/api/types';
 
-const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
-
-export default function SalonCard({ salon }: { salon: Salon }) {
+export default function SalonCard({ salon }: { salon: PublicSalonSearchResult }) {
   return (
-    <article className="group relative flex flex-col">
-      <Img
-        photo={salon.cover}
-        alt={`Inside ${salon.name}`}
-        ratio="aspect-[4/3]"
-        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-        widths={[400, 640, 960]}
-        imgClassName="transition-transform duration-700 ease-out group-hover:scale-105"
-      />
-      <div className="flex flex-1 flex-col pt-5">
-        <div className="flex items-start justify-between gap-4">
-          <h3 className="font-display text-2xl">
-            {/* Stretched link: the whole card is clickable, one tab stop per card. */}
-            <Link to={`/salons/${salon.id}`} className="after:absolute after:inset-0">{salon.name}</Link>
-          </h3>
-          <p className="flex shrink-0 items-center gap-1.5 text-sm">
-            <Stars value={1} size={14} />
-            {salon.rating}
-            <span className="text-ash">({salon.reviews})</span>
-          </p>
-        </div>
-        <p className="mt-1 text-sm text-ash">{salon.area}</p>
-        <p className="mt-3 text-sm">{salon.categories.map(categoryName).join(', ')}</p>
+    <article className="flex flex-col border border-line bg-paper p-6">
+      <h2 className="font-display text-2xl">
+        <Link to={`/salons/${salon.slug}`} className="link-underline">{salon.displayName}</Link>
+      </h2>
+      {salon.description && <p className="mt-3 line-clamp-3 text-sm text-ash">{salon.description}</p>}
+      <ul className="mt-5 space-y-3 border-t border-line pt-4">
+        {salon.branches.map((branch) => (
+          <li key={branch.id}>
+            <p className="font-medium">{branch.name} · {branch.city}</p>
+            <p className="mt-1 text-sm text-ash">{branch.addressLine1}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto pt-6">
+        <Link to={`/salons/${salon.slug}`} className="link-underline text-sm font-medium">
+          View salon details
+        </Link>
       </div>
     </article>
   );

@@ -8,4 +8,9 @@ export const salonApi = {
   listBranches: (id: string) => request<Branch[]>(`/api/v1/salon-businesses/${id}/branches`),
   addBranch: (id: string, body: CreateBranchRequest) =>
     request<Branch>(`/api/v1/salon-businesses/${id}/branches`, { method: 'POST', body }),
+  setBranchPublished: (salonId: string, branchId: string, published: boolean) =>
+    request<Branch>(`/api/v1/salon-businesses/${salonId}/branches/${branchId}/publication`, {
+      method: 'PUT',
+      body: { published },
+    }),
 };

@@ -23,6 +23,7 @@ export default function StaffPage() {
   useDocumentTitle('Team');
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
+  const canViewAllRoles = membership.role === 'OWNER';
   const invitableRoles = membership.role === 'OWNER' ? OWNER_INVITABLE_ROLES : MANAGER_INVITABLE_ROLES;
   const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
@@ -43,6 +44,10 @@ export default function StaffPage() {
   const invitationsQuery = useQuery({ queryKey: ['member-invitations', salonId], queryFn: () => membersApi.listInvitations(salonId) });
   const branches = branchesQuery.data ?? [];
   const branchNames = new Map(branches.map((branch) => [branch.id, branch.name]));
+  const visibleMembers = (membersQuery.data ?? []).filter((member) =>
+    canViewAllRoles || (member.role !== 'OWNER' && member.role !== 'MANAGER'));
+  const visibleInvitations = (invitationsQuery.data ?? []).filter((invitation) =>
+    canViewAllRoles || (invitation.role !== 'OWNER' && invitation.role !== 'MANAGER'));
 
   const refresh = async () => {
     setError(null);
@@ -59,12 +64,17 @@ export default function StaffPage() {
       branchIds,
     }),
     onSuccess: async (created) => {
-      setCreatedInvite({ token: created.token, email: created.email });
+      if (created.token) {
+        setCreatedInvite({ token: created.token, email: created.email });
+        setNotice('Invitation created. Copy and share the link; it is available only in local development.');
+      } else {
+        setCreatedInvite(null);
+        setNotice('Invitation created, but a shareable link is unavailable in this environment. Configure invitation delivery to notify the invitee.');
+      }
       setEmail('');
       setStaffTitle('');
       setBranchIds([]);
       setError(null);
-      setNotice('Invitation created. Copy and share the link; it will not be shown again.');
       await refresh();
     },
     onError: (reason) => setError(userMessage(reason, 'We could not create the invitation.')),
@@ -188,7 +198,7 @@ export default function StaffPage() {
           <section className="space-y-5">
             <h2 className="font-display text-2xl">Active members</h2>
             <ul className="divide-y divide-line bg-paper">
-              {(membersQuery.data ?? []).map((member) => (
+              {visibleMembers.map((member) => (
                 <li key={member.userId} className="flex flex-wrap items-center justify-between gap-4 p-4">
                   <div>
                     <p className="font-medium">{member.userId} <span className="text-xs text-ash">· {member.staffTitle ?? ROLE_LABELS[member.role]} · {member.status}</span></p>
@@ -199,14 +209,14 @@ export default function StaffPage() {
                   }}>Revoke access</Button>
                 </li>
               ))}
-              {membersQuery.data?.length === 0 && <li className="p-4 text-sm text-ash">No active members found.</li>}
+              {visibleMembers.length === 0 && <li className="p-4 text-sm text-ash">No active members found.</li>}
             </ul>
           </section>
 
           <section className="space-y-5">
             <h2 className="font-display text-2xl">Pending invitations</h2>
             <ul className="divide-y divide-line bg-paper">
-              {(invitationsQuery.data ?? []).map((invitation) => (
+              {visibleInvitations.map((invitation) => (
                 <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
                   <div>
                     <p className="font-medium">{invitation.email} <span className="text-xs text-ash">· {invitation.staffTitle ?? ROLE_LABELS[invitation.role]}</span></p>
@@ -218,7 +228,7 @@ export default function StaffPage() {
                   <Button variant="outline" disabled={cancelInvite.isPending} onClick={() => cancelInvite.mutate(invitation.id)}>Cancel invitation</Button>
                 </li>
               ))}
-              {invitationsQuery.data?.length === 0 && <li className="p-4 text-sm text-ash">No pending invitations.</li>}
+              {visibleInvitations.length === 0 && <li className="p-4 text-sm text-ash">No pending invitations.</li>}
             </ul>
           </section>
         </>

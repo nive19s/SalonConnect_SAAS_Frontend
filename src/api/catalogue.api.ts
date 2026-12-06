@@ -23,17 +23,19 @@ export const catalogueApi = {
   deactivateCategory: (salonId: string, categoryId: string) =>
     request<void>(`${root(salonId)}/service-categories/${categoryId}`, { method: 'DELETE' }),
   listServices: (salonId: string, includeInactive = false) =>
-    request<SalonService[]>(`${root(salonId)}/services${inactiveQuery(includeInactive)}`),
+    request<SalonService[]>(`${root(salonId)}/services${includeInactive ? '' : '?status=ACTIVE'}`),
   createService: (salonId: string, body: CreateSalonServiceRequest) =>
     request<SalonService>(`${root(salonId)}/services`, { method: 'POST', body }),
   updateService: (salonId: string, serviceId: string, body: UpdateSalonServiceRequest) =>
     request<SalonService>(`${root(salonId)}/services/${serviceId}`, { method: 'PUT', body }),
   deactivateService: (salonId: string, serviceId: string) =>
-    request<void>(`${root(salonId)}/services/${serviceId}`, { method: 'DELETE' }),
-  listBranchOfferings: (salonId: string, branchId: string, includeInactive = false) =>
-    request<BranchOffering[]>(`${root(salonId)}/branches/${branchId}/services${inactiveQuery(includeInactive)}`),
+    request<SalonService>(`${root(salonId)}/services/${serviceId}/deactivate`, { method: 'POST' }),
+  activateService: (salonId: string, serviceId: string) =>
+    request<SalonService>(`${root(salonId)}/services/${serviceId}/activate`, { method: 'POST' }),
+  listBranchOfferings: (salonId: string, branchId: string) =>
+    request<BranchOffering[]>(`${root(salonId)}/branches/${branchId}/services`),
   saveBranchOffering: (salonId: string, branchId: string, serviceId: string, body: BranchOfferingRequest) =>
     request<BranchOffering>(`${root(salonId)}/branches/${branchId}/services/${serviceId}`, { method: 'PUT', body }),
-  deactivateBranchOffering: (salonId: string, branchId: string, serviceId: string) =>
-    request<void>(`${root(salonId)}/branches/${branchId}/services/${serviceId}`, { method: 'DELETE' }),
+  deactivateBranchOffering: (salonId: string, branchId: string, serviceId: string, body: BranchOfferingRequest) =>
+    request<BranchOffering>(`${root(salonId)}/branches/${branchId}/services/${serviceId}`, { method: 'PUT', body }),
 };

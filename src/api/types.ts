@@ -114,6 +114,56 @@ export interface Branch {
   published: boolean;
 }
 
+export interface PublicSalonSearchResult {
+  id: string;
+  slug: string;
+  displayName: string;
+  description: string | null;
+  countryCode: string;
+  defaultCurrency: string;
+  branches: PublicBranchSummary[];
+}
+
+export interface PublicBranchSummary {
+  id: string;
+  name: string;
+  city: string;
+  addressLine1: string;
+}
+
+export interface PublicSalonProfile extends Omit<PublicSalonSearchResult, 'branches'> {
+  branches: PublicBranch[];
+}
+
+export interface PublicBranch extends Omit<PublicBranchSummary, 'city' | 'addressLine1'> {
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  postalCode: string | null;
+  countryCode: string;
+  timezone: string;
+  contactPhone: string | null;
+  services: PublicService[];
+}
+
+export interface PublicService {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  durationMinutes: number;
+  price: number;
+  currencyCode: string;
+}
+
+export interface PageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface ServiceCategory {
   id: string;
   name: string;
@@ -133,44 +183,49 @@ export interface UpdateServiceCategoryRequest extends ServiceCategoryRequest {
 
 export interface SalonService {
   id: string;
-  serviceCategoryId: string | null;
   name: string;
   description: string | null;
-  defaultDurationMinutes: number;
-  active: boolean;
+  category: string | null;
+  durationMinutes: number;
+  bufferBeforeMinutes: number;
+  bufferAfterMinutes: number;
+  price: number;
+  currency: string;
+  status: 'ACTIVE' | 'INACTIVE';
   version: number;
 }
 
 export interface CreateSalonServiceRequest {
-  serviceCategoryId?: string;
   name: string;
   description?: string;
-  defaultDurationMinutes: number;
+  category?: string;
+  durationMinutes: number;
+  bufferBeforeMinutes?: number;
+  bufferAfterMinutes?: number;
+  price: number;
 }
 
 export interface UpdateSalonServiceRequest extends CreateSalonServiceRequest {
-  active: boolean;
-}
-
-export interface BranchOffering {
-  id: string;
-  branchId: string;
-  serviceId: string;
-  price: number;
-  currencyCode: string;
-  durationMinutes: number;
-  preparationBufferMinutes: number;
-  cleanupBufferMinutes: number;
-  active: boolean;
   version: number;
 }
 
-export interface BranchOfferingRequest {
+export interface BranchOffering {
+  serviceId: string;
+  name: string;
+  category: string | null;
+  serviceStatus: 'ACTIVE' | 'INACTIVE';
+  offered: boolean;
   price: number;
-  currencyCode: string;
+  currency: string;
   durationMinutes: number;
-  preparationBufferMinutes: number;
-  cleanupBufferMinutes: number;
+  priceOverride: number | null;
+  durationMinutesOverride: number | null;
+}
+
+export interface BranchOfferingRequest {
+  offered: boolean;
+  price?: number;
+  durationMinutes?: number;
 }
 
 export interface SalonMember {
@@ -188,11 +243,13 @@ export interface MembershipInvitationSummary {
   role: SalonRole;
   staffTitle: string | null;
   branchIds: string[];
+  status: string;
   expiresAt: string;
+  createdAt: string;
 }
 
 export interface CreatedMembershipInvitation extends MembershipInvitationSummary {
-  token: string;
+  token?: string;
 }
 
 export interface InviteSalonMemberRequest {

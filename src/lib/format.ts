@@ -1,5 +1,8 @@
 const lkr = new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 0 });
-export const formatPrice = (value: number) => lkr.format(value);
+export const formatPrice = (value: number, currency = 'LKR') => {
+  if (currency === 'LKR') return lkr.format(value);
+  return new Intl.NumberFormat('en-LK', { style: 'currency', currency }).format(value);
+};
 
 export const formatDuration = (minutes: number) => {
   const h = Math.floor(minutes / 60);

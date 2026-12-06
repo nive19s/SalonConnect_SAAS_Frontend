@@ -1,38 +1,24 @@
-import { categories } from '@/data/services';
 import { formatDuration, formatPrice } from '@/lib/format';
-import Button from '@/components/ui/Button';
-import Spinner from '@/components/ui/Spinner';
-import type { Service } from '@/types/domain';
+import type { PublicService } from '@/api/types';
 
-interface Props { salonId: string; services: Service[]; loading: boolean }
+interface Props { services: PublicService[] }
 
-export default function ServiceMenu({ salonId, services, loading }: Props) {
-  if (loading) return <Spinner label="Loading services" />;
-
+export default function ServiceMenu({ services }: Props) {
+  if (services.length === 0) {
+    return <p className="text-sm text-ash">No services are listed for this branch yet.</p>;
+  }
   return (
-    <div className="space-y-12">
-      {categories
-        .filter((c) => services.some((s) => s.categoryId === c.id))
-        .map((c) => (
-          <div key={c.id}>
-            <h3 className="font-display text-2xl md:text-3xl">{c.name}</h3>
-            <ul className="mt-4 border-t border-ink">
-              {services
-                .filter((s) => s.categoryId === c.id)
-                .map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-4 border-b border-line py-5">
-                    <div>
-                      <p className="font-medium">{s.name}</p>
-                      <p className="mt-1 text-sm text-ash">{formatDuration(s.durationMinutes)} · {formatPrice(s.price)}</p>
-                    </div>
-                    <Button to={`/salons/${salonId}/book?service=${s.id}`} variant="outline" aria-label={`Book ${s.name}`}>
-                      Book
-                    </Button>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
-    </div>
+    <ul className="border-t border-ink">
+      {services.map((service) => (
+        <li key={service.id} className="border-b border-line py-5">
+          <p className="font-medium">{service.name}</p>
+          {service.category && <p className="mt-1 text-sm text-ash">{service.category}</p>}
+          {service.description && <p className="mt-2 text-sm text-ash">{service.description}</p>}
+          <p className="mt-2 text-sm text-ash">
+            {formatDuration(service.durationMinutes)} · {formatPrice(service.price, service.currencyCode)}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }

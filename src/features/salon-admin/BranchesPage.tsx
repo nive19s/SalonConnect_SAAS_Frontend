@@ -20,6 +20,7 @@ export default function BranchesPage() {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [publicationError, setPublicationError] = useState<string | null>(null);
 
   const branches = useQuery({ queryKey: ['branches', salonId], queryFn: () => salonApi.listBranches(salonId) });
   const { register, handleSubmit, setError, reset, formState: { errors } } = useForm<BranchValues>({
@@ -35,6 +36,16 @@ export default function BranchesPage() {
       setAdding(false);
     },
     onError: (e) => setFormError(applyServerErrors(e, setError, BRANCH_FIELDS)),
+  });
+
+  const publication = useMutation({
+    mutationFn: ({ branchId, published }: { branchId: string; published: boolean }) =>
+      salonApi.setBranchPublished(salonId, branchId, published),
+    onSuccess: () => {
+      setPublicationError(null);
+      void queryClient.invalidateQueries({ queryKey: ['branches', salonId] });
+    },
+    onError: () => setPublicationError('We could not update branch publication. Please try again.'),
   });
 
   const canAdd = can('MANAGE_BRANCHES');
@@ -67,6 +78,7 @@ export default function BranchesPage() {
 
       {branches.isLoading && <Spinner label="Loading branches" />}
       {branches.isError && <Notice>We could not load branches. Please refresh the page.</Notice>}
+      {publicationError && <Notice>{publicationError}</Notice>}
       {branches.data?.length === 0 && !adding && <Notice tone="info">No branches yet. Add your first branch so customers can find you.</Notice>}
 
       <ul className="space-y-3">
@@ -78,8 +90,23 @@ export default function BranchesPage() {
                 <p className="mt-1 text-sm text-ash">{[b.addressLine1, b.addressLine2, b.city, b.postalCode].filter(Boolean).join(', ')}</p>
                 <p className="mt-1 text-xs text-ash">{b.timezone}{b.contactPhone ? ` · ${b.contactPhone}` : ''}</p>
               </div>
-              <span className="shrink-0 border border-ink px-2 py-1 text-xs">{b.published ? 'Published' : 'Not published'}</span>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                <span className="border border-ink px-2 py-1 text-xs">{b.published ? 'Published' : 'Not published'}</span>
+                {canAdd && (
+                  <Button
+                    variant="outline"
+                    size="md"
+                    disabled={publication.isPending || (!b.published && salon?.status !== 'ACTIVE')}
+                    onClick={() => publication.mutate({ branchId: b.id, published: !b.published })}
+                  >
+                    {b.published ? 'Unpublish' : 'Publish'}
+                  </Button>
+                )}
+              </div>
             </div>
+            {!b.published && salon?.status !== 'ACTIVE' && (
+              <p className="mt-3 text-sm text-ash">This branch can be published after the salon is approved.</p>
+            )}
           </li>
         ))}
       </ul>
