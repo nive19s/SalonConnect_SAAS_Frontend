@@ -1,47 +1,166 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { bookingsApi } from '@/api/bookings.api';
+import { newIdempotencyKey } from '@/api/client';
+import { isApiError, userMessage } from '@/api/errors';
 import { marketplaceApi } from '@/api/marketplace.api';
-import type { PublicBookableStaff, PublicService } from '@/api/types';
+import type {
+  BookingRecord,
+  MeResponse,
+  PublicAvailabilitySlot,
+  PublicBookableStaff,
+  PublicService,
+} from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { getSlots } from '@/mocks/marketplaceApi';
-import { formatDay, formatDuration, formatPrice } from '@/lib/format';
-import { nextDays } from '@/lib/dates';
+import {
+  formatBookingDate,
+  formatDay,
+  formatDayWithYear,
+  formatDuration,
+  formatPrice,
+  formatSlotTime,
+  formatVisitorTimeNote,
+} from '@/lib/format';
+import {
+  maxAvailabilityDate,
+  nextDays,
+  relativeDayLabel,
+  todayInZone,
+  validateAvailabilityDate,
+} from '@/lib/dates';
+import { normalizePhone } from '@/lib/phone';
 import type { BookingDetails } from '@/types/domain';
 import Container from '@/components/ui/Container';
 import Button from '@/components/ui/Button';
+import { Notice, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
-import { Star } from '@/components/ui/Icons';
+import { Check, Star } from '@/components/ui/Icons';
+import AuthDialog from './components/AuthDialog';
 import DetailsStep from './components/DetailsStep';
 import Stepper from './components/Stepper';
 
-const BOOKING_STEPS = ['Service', 'Staff', 'Date & time', 'Details', 'Payment'];
+const BOOKING_STEPS = ['Service', 'Staff', 'Date & time', 'Details', 'Review & pay'];
 const EMPTY_DETAILS: BookingDetails = { name: '', phone: '', email: '', notes: '' };
 const ANY_STAFF: PublicBookableStaff = {
   id: 'any',
   displayName: 'Any available staff',
   title: 'First available',
 };
-type PaymentMethod = 'pay-at-salon' | 'online-preview';
+const NEXT_AVAILABLE_LOOKAHEAD_DAYS = 14;
+
+interface BookingDraft {
+  step: number;
+  selectedBranchId: string;
+  selectedServiceId: string;
+  selectedStaffId: string;
+  date: string | null;
+  selectedSlot: PublicAvailabilitySlot | null;
+  details: BookingDetails;
+}
+
+const draftKey = (salonId: string) => `glamora.bookingDraft.${salonId}`;
+
+function readDraft(salonId: string, requestedBranchId: string, requestedServiceId: string): BookingDraft | null {
+  if (!salonId) return null;
+  try {
+    const raw = sessionStorage.getItem(draftKey(salonId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BookingDraft>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (requestedServiceId && parsed.selectedServiceId && parsed.selectedServiceId !== requestedServiceId) {
+      return null;
+    }
+    if (requestedBranchId && parsed.selectedBranchId && parsed.selectedBranchId !== requestedBranchId) {
+      return null;
+    }
+    return {
+      step: typeof parsed.step === 'number' ? Math.max(0, Math.min(parsed.step, BOOKING_STEPS.length - 1)) : 0,
+      selectedBranchId: typeof parsed.selectedBranchId === 'string' ? parsed.selectedBranchId : requestedBranchId,
+      selectedServiceId: typeof parsed.selectedServiceId === 'string' ? parsed.selectedServiceId : requestedServiceId,
+      selectedStaffId: typeof parsed.selectedStaffId === 'string' ? parsed.selectedStaffId : '',
+      date: typeof parsed.date === 'string' ? parsed.date : null,
+      selectedSlot: parsed.selectedSlot && typeof parsed.selectedSlot.startsAt === 'string'
+        ? parsed.selectedSlot
+        : null,
+      details: {
+        name: typeof parsed.details?.name === 'string' ? parsed.details.name : '',
+        phone: typeof parsed.details?.phone === 'string' ? parsed.details.phone : '',
+        email: typeof parsed.details?.email === 'string' ? parsed.details.email : '',
+        notes: typeof parsed.details?.notes === 'string' ? parsed.details.notes : '',
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(salonId: string, draft: BookingDraft) {
+  if (!salonId) return;
+  try {
+    sessionStorage.setItem(draftKey(salonId), JSON.stringify(draft));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function clearDraft(salonId: string) {
+  if (!salonId) return;
+  try {
+    sessionStorage.removeItem(draftKey(salonId));
+  } catch {
+    /* ignore */
+  }
+}
 
 export default function BookingFlow() {
   const { salonId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedBranchId = searchParams.get('branch') ?? '';
   const requestedServiceId = searchParams.get('service') ?? '';
-  const { me } = useAuth();
+  const { status: authStatus, me } = useAuth();
+  const queryClient = useQueryClient();
+
+  const initialDraft = useMemo(
+    () => readDraft(salonId, requestedBranchId, requestedServiceId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [salonId],
+  );
+
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const previousStep = useRef(0);
-  const [step, setStep] = useState(0);
-  const [selectedBranchId, setSelectedBranchId] = useState(requestedBranchId);
-  const [selectedServiceId, setSelectedServiceId] = useState(requestedServiceId);
-  const [selectedStaffId, setSelectedStaffId] = useState('');
-  const [date, setDate] = useState<string | null>(null);
-  const [time, setTime] = useState<string | null>(null);
-  const [details, setDetails] = useState<BookingDetails>(EMPTY_DETAILS);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pay-at-salon');
-  const [previewComplete, setPreviewComplete] = useState(false);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const initializedFromParams = useRef(Boolean(initialDraft && initialDraft.selectedServiceId));
+  const nextAvailableAbort = useRef<AbortController | null>(null);
+  const previousStep = useRef(initialDraft?.step ?? 0);
+  const lastAuthUserIdRef = useRef<string | null>(null);
+  const editedFieldsRef = useRef<Set<keyof BookingDetails>>(new Set());
+  const idempotencyKeyRef = useRef(newIdempotencyKey());
+
+  const [step, setStep] = useState(() => {
+    if (!initialDraft) return 0;
+    return initialDraft.step >= 3 && authStatus !== 'authenticated' ? 2 : initialDraft.step;
+  });
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    () => initialDraft?.selectedBranchId || requestedBranchId,
+  );
+  const [selectedServiceId, setSelectedServiceId] = useState(
+    () => initialDraft?.selectedServiceId || requestedServiceId,
+  );
+  const [selectedStaffId, setSelectedStaffId] = useState(() => initialDraft?.selectedStaffId ?? '');
+  const [date, setDate] = useState<string | null>(() => initialDraft?.date ?? null);
+  const [dateInput, setDateInput] = useState(() => initialDraft?.date ?? '');
+  const [dateInputError, setDateInputError] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<PublicAvailabilitySlot | null>(
+    () => initialDraft?.selectedSlot ?? null,
+  );
+  const [stepError, setStepError] = useState<string | null>(null);
+  const [findingNextDate, setFindingNextDate] = useState(false);
+  const [nextDateMessage, setNextDateMessage] = useState<string | null>(null);
+  const [details, setDetails] = useState<BookingDetails>(() => initialDraft?.details ?? EMPTY_DETAILS);
+  const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const pendingAuthStepRef = useRef(Boolean(initialDraft && initialDraft.step >= 3 && authStatus !== 'authenticated'));
 
   const salonQuery = useQuery({
     queryKey: ['marketplace', 'salon', salonId],
@@ -56,60 +175,231 @@ export default function BookingFlow() {
   const selectedOption = serviceOptions.find(({ branch, service }) => (
     service.id === selectedServiceId && (!selectedBranchId || branch.id === selectedBranchId)
   )) ?? null;
+  const activeBranchId = selectedOption?.branch.id ?? selectedBranchId;
+
   const staffQuery = useQuery({
-    queryKey: ['marketplace', 'bookable-staff', salonId, selectedBranchId, selectedServiceId],
+    queryKey: ['marketplace', 'bookable-staff', salonId, activeBranchId, selectedServiceId],
     queryFn: ({ signal }) => marketplaceApi.getBookableStaff(
-      salonId, selectedBranchId, selectedServiceId, signal,
+      salonId, activeBranchId, selectedServiceId, signal,
     ),
-    enabled: step === 1 && !!selectedOption && !!selectedBranchId && !!selectedServiceId,
+    enabled: step >= 1 && !!selectedOption && !!activeBranchId && !!selectedServiceId,
   });
   const selectedStaff = selectedStaffId === ANY_STAFF.id
     ? staffQuery.data?.length ? ANY_STAFF : null
     : staffQuery.data?.find((staff) => staff.id === selectedStaffId) ?? null;
-  const dateChoices = useMemo(() => nextDays(14), []);
+
+  const branchTimezone = selectedOption?.branch.timezone;
+  const minDate = useMemo(
+    () => (branchTimezone ? todayInZone(branchTimezone) : undefined),
+    [branchTimezone],
+  );
+  const maxDate = useMemo(
+    () => (branchTimezone ? maxAvailabilityDate(branchTimezone) : undefined),
+    [branchTimezone],
+  );
+  const dateChoices = useMemo(
+    () => (branchTimezone ? nextDays(14, branchTimezone) : []),
+    [branchTimezone],
+  );
+  const dateValidationError = useMemo(
+    () => (date && branchTimezone ? validateAvailabilityDate(date, branchTimezone) : null),
+    [date, branchTimezone],
+  );
+  const effectiveDateError = dateInputError ?? dateValidationError;
 
   const slotsQuery = useQuery({
-    queryKey: ['booking-preview', 'slots', selectedBranchId, selectedServiceId, selectedStaffId, date],
-    queryFn: () => getSlots({
-      date: date ?? '',
-      stylistId: selectedStaffId,
-      durationMinutes: selectedOption?.service.durationMinutes ?? 30,
-    }),
-    enabled: !!date && !!selectedStaff && !!selectedOption,
+    queryKey: [
+      'marketplace',
+      'availability',
+      salonId,
+      activeBranchId,
+      selectedServiceId,
+      selectedStaffId === ANY_STAFF.id ? null : selectedStaffId,
+      date,
+    ],
+    queryFn: ({ signal }) => marketplaceApi.getAvailability(
+      salonId,
+      activeBranchId,
+      selectedServiceId,
+      date!,
+      selectedStaffId === ANY_STAFF.id ? undefined : selectedStaffId,
+      signal,
+    ),
+    enabled: step === 2 && !!date && !effectiveDateError && !!selectedStaff && !!selectedOption,
+  });
+
+  const availableSlots = slotsQuery.data?.slots ?? [];
+  const effectiveTimezone = slotsQuery.data?.timezone ?? branchTimezone;
+  const validSelectedSlot = useMemo(() => {
+    if (!selectedSlot) return null;
+    if (!slotsQuery.data) return selectedSlot;
+    return slotsQuery.data.slots.find((slot) => slot.startsAt === selectedSlot.startsAt) ?? null;
+  }, [selectedSlot, slotsQuery.data]);
+  const slotNoLongerAvailable = Boolean(
+    selectedSlot && slotsQuery.data && !slotsQuery.isFetching && !validSelectedSlot,
+  );
+  const formattedSelectedTime = useMemo(() => {
+    if (!validSelectedSlot) return null;
+    return effectiveTimezone
+      ? formatSlotTime(validSelectedSlot.startsAt, effectiveTimezone, validSelectedSlot.localTime)
+      : validSelectedSlot.localTime;
+  }, [validSelectedSlot, effectiveTimezone]);
+  const visitorTimeNote = useMemo(() => {
+    if (!validSelectedSlot || !effectiveTimezone) return null;
+    return formatVisitorTimeNote(validSelectedSlot.startsAt, effectiveTimezone);
+  }, [validSelectedSlot, effectiveTimezone]);
+
+  // Keep a stable Idempotency-Key per attempt; reset only when booking inputs change.
+  useEffect(() => {
+    idempotencyKeyRef.current = newIdempotencyKey();
+  }, [salonId, activeBranchId, selectedServiceId, selectedStaffId, validSelectedSlot?.startsAt, details]);
+
+  const createBooking = useMutation({
+    mutationFn: () => {
+      if (!salon || !selectedOption || !selectedStaff || !validSelectedSlot) {
+        throw new Error('Booking details are incomplete.');
+      }
+      const trimmedEmail = details.email.trim();
+      const trimmedNotes = details.notes.trim();
+      return bookingsApi.create(
+        {
+          salonSlug: salon.slug,
+          branchId: selectedOption.branch.id,
+          serviceId: selectedOption.service.id,
+          staffUserId: selectedStaffId === ANY_STAFF.id ? undefined : selectedStaffId,
+          startsAt: validSelectedSlot.startsAt,
+          paymentMethod: 'PAY_AT_SALON',
+          customerName: details.name.trim(),
+          customerPhone: normalizePhone(details.phone),
+          customerEmail: trimmedEmail || undefined,
+          notes: trimmedNotes || undefined,
+        },
+        idempotencyKeyRef.current,
+      );
+    },
+    onSuccess: async (created) => {
+      clearDraft(salonId);
+      setStepError(null);
+      setConfirmedBooking(created);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['marketplace', 'availability', salonId] }),
+        queryClient.invalidateQueries({ queryKey: ['my-bookings'] }),
+      ]);
+    },
+    onError: async (reason) => {
+      if (isApiError(reason) && (reason.code === 'SLOT_UNAVAILABLE' || reason.status === 409)) {
+        idempotencyKeyRef.current = newIdempotencyKey();
+        setSelectedSlot(null);
+        setStep(2);
+        setStepError('That time was just booked by someone else. Choose another available time.');
+        await queryClient.invalidateQueries({
+          queryKey: ['marketplace', 'availability', salonId, activeBranchId, selectedServiceId],
+        });
+        return;
+      }
+      setStepError(userMessage(reason, 'We could not confirm your booking. Please try again.'));
+    },
   });
 
   useDocumentTitle(
-    previewComplete ? 'Booking preview complete' : salon ? `Book at ${salon.displayName}` : 'Book an appointment',
+    confirmedBooking
+      ? `Booking ${confirmedBooking.reference}`
+      : salon ? `Book at ${salon.displayName}` : 'Book an appointment',
   );
 
-  useEffect(() => {
-    if (!me) return;
+  const applyProfileToDetails = useCallback((profile: MeResponse, forceReset = false) => {
+    const userChanged = lastAuthUserIdRef.current !== profile.id;
+    if (forceReset || userChanged) {
+      editedFieldsRef.current.clear();
+      lastAuthUserIdRef.current = profile.id;
+    }
     setDetails((current) => ({
-      ...current,
-      name: current.name || me.fullName,
-      email: current.email || me.email,
-      phone: current.phone || me.phone || '',
+      name: !editedFieldsRef.current.has('name') ? profile.fullName : current.name,
+      email: !editedFieldsRef.current.has('email') ? profile.email : current.email,
+      phone: !editedFieldsRef.current.has('phone') ? (profile.phone ?? '') : current.phone,
+      notes: current.notes,
     }));
-  }, [me]);
+  }, []);
 
   useEffect(() => {
-    if (!salon || !requestedServiceId) return;
-    const hasRequestedService = salon.branches.some((branch) => (
-      (!requestedBranchId || branch.id === requestedBranchId)
-      && branch.services.some((service) => service.id === requestedServiceId)
+    if (authStatus === 'authenticated' && me) {
+      applyProfileToDetails(me);
+      if (pendingAuthStepRef.current) {
+        pendingAuthStepRef.current = false;
+        setAuthDialogOpen(false);
+        setStep(3);
+      }
+      return;
+    }
+    if (authStatus === 'anonymous') {
+      if (pendingAuthStepRef.current) {
+        pendingAuthStepRef.current = false;
+        setAuthDialogOpen(true);
+      }
+      if (lastAuthUserIdRef.current !== null) {
+        lastAuthUserIdRef.current = null;
+        editedFieldsRef.current.clear();
+        setDetails((current) => ({ ...EMPTY_DETAILS, notes: current.notes }));
+      }
+      if (step >= 3 && !confirmedBooking) {
+        setStep(2);
+        setAuthDialogOpen(true);
+      }
+    }
+  }, [authStatus, me, step, confirmedBooking, applyProfileToDetails]);
+
+  useEffect(() => {
+    if (confirmedBooking) {
+      clearDraft(salonId);
+      return;
+    }
+    if (!selectedServiceId) return;
+    writeDraft(salonId, {
+      step: authDialogOpen ? 3 : step,
+      selectedBranchId,
+      selectedServiceId,
+      selectedStaffId,
+      date,
+      selectedSlot,
+      details,
+    });
+  }, [
+    salonId,
+    step,
+    authDialogOpen,
+    selectedBranchId,
+    selectedServiceId,
+    selectedStaffId,
+    date,
+    selectedSlot,
+    details,
+    confirmedBooking,
+  ]);
+
+  useEffect(() => {
+    if (!salon || !requestedServiceId || initializedFromParams.current) return;
+    const matched = serviceOptions.find(({ branch, service }) => (
+      service.id === requestedServiceId && (!requestedBranchId || branch.id === requestedBranchId)
     ));
-    if (hasRequestedService) setStep(1);
-  }, [salon, requestedBranchId, requestedServiceId]);
+    if (matched) {
+      initializedFromParams.current = true;
+      setSelectedBranchId(matched.branch.id);
+      setSelectedServiceId(matched.service.id);
+      setStep(1);
+    }
+  }, [salon, serviceOptions, requestedBranchId, requestedServiceId]);
 
   useEffect(() => {
-    if (previewComplete) {
+    if (confirmedBooking) {
       headingRef.current?.focus();
       return;
     }
     if (previousStep.current === step) return;
     headingRef.current?.focus();
     previousStep.current = step;
-  }, [step, previewComplete]);
+  }, [step, confirmedBooking]);
+
+  useEffect(() => () => nextAvailableAbort.current?.abort(), []);
 
   if (salonQuery.isLoading) return <Container><Spinner label="Loading salon" /></Container>;
   if (salonQuery.isError || !salon) {
@@ -124,47 +414,280 @@ export default function BookingFlow() {
     );
   }
 
+  const clearDateTimeState = () => {
+    nextAvailableAbort.current?.abort();
+    setFindingNextDate(false);
+    setNextDateMessage(null);
+    setDate(null);
+    setDateInput('');
+    setDateInputError(null);
+    setSelectedSlot(null);
+    setStepError(null);
+  };
+
+  const resetForAnotherBooking = () => {
+    clearDraft(salonId);
+    setConfirmedBooking(null);
+    setSelectedStaffId('');
+    clearDateTimeState();
+    setDetails(me ? { name: me.fullName, email: me.email, phone: me.phone ?? '', notes: '' } : EMPTY_DETAILS);
+    editedFieldsRef.current.clear();
+    setStep(0);
+  };
+
+  const selectDate = (nextDate: string) => {
+    nextAvailableAbort.current?.abort();
+    setFindingNextDate(false);
+    setNextDateMessage(null);
+    setStepError(null);
+    setSelectedSlot(null);
+    setDateInput(nextDate);
+
+    const validation = branchTimezone ? validateAvailabilityDate(nextDate, branchTimezone) : null;
+    setDateInputError(validation);
+    setDate(validation ? null : nextDate);
+  };
+
   const chooseService = (branchId: string, service: PublicService) => {
     setSelectedBranchId(branchId);
     setSelectedServiceId(service.id);
     setSelectedStaffId('');
-    setDate(null);
-    setTime(null);
-    setPreviewComplete(false);
+    clearDateTimeState();
+    setConfirmedBooking(null);
     setSearchParams({ branch: branchId, service: service.id }, { replace: true });
     setStep(1);
   };
 
-  const goNext = () => setStep((current) => Math.min(current + 1, BOOKING_STEPS.length - 1));
-  const goBack = () => setStep((current) => Math.max(current - 1, 0));
-  const heading = previewComplete ? 'Booking preview complete' : BOOKING_STEPS[step];
+  const handleFindNextAvailableDate = async () => {
+    if (!date || !selectedOption || !selectedStaff || !branchTimezone) return;
+    nextAvailableAbort.current?.abort();
+    const controller = new AbortController();
+    nextAvailableAbort.current = controller;
 
-  if (previewComplete && selectedOption && selectedStaff && date && time) {
+    setFindingNextDate(true);
+    setNextDateMessage(null);
+    setStepError(null);
+
+    try {
+      const start = Temporal.PlainDate.from(date);
+      const limit = maxDate ? Temporal.PlainDate.from(maxDate) : start.add({ days: 366 });
+      const staffFilter = selectedStaffId === ANY_STAFF.id ? undefined : selectedStaffId;
+
+      for (let offset = 1; offset <= NEXT_AVAILABLE_LOOKAHEAD_DAYS; offset += 1) {
+        if (controller.signal.aborted) return;
+        const candidate = start.add({ days: offset });
+        if (Temporal.PlainDate.compare(candidate, limit) > 0) break;
+        const iso = candidate.toString();
+        const result = await marketplaceApi.getAvailability(
+          salonId,
+          activeBranchId,
+          selectedServiceId,
+          iso,
+          staffFilter,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        if (result.slots.length > 0) {
+          setDate(iso);
+          setDateInput(iso);
+          setDateInputError(null);
+          setSelectedSlot(null);
+          setNextDateMessage(`Showing the next available day: ${formatDay(iso)}.`);
+          return;
+        }
+      }
+      setNextDateMessage(
+        `No available times were found in the next ${NEXT_AVAILABLE_LOOKAHEAD_DAYS} days. Try another date or staff member.`,
+      );
+    } catch (reason) {
+      if ((reason as { name?: string })?.name === 'AbortError') return;
+      setNextDateMessage('We could not check upcoming dates. Please pick another day manually.');
+    } finally {
+      if (!controller.signal.aborted) {
+        setFindingNextDate(false);
+      }
+    }
+  };
+
+  const goBack = () => {
+    setStepError(null);
+    setStep((current) => Math.max(current - 1, 0));
+  };
+
+  const navigateViaStepper = (targetStep: number) => {
+    setStepError(null);
+    if (targetStep >= 3 && (authStatus !== 'authenticated' || !me)) {
+      setAuthDialogOpen(true);
+      return;
+    }
+    setStep(targetStep);
+  };
+
+  const validateStepAndAdvance = () => {
+    setStepError(null);
+    if (step === 1) {
+      if (staffQuery.isLoading) {
+        setStepError('Please wait while available staff load.');
+        return;
+      }
+      if (staffQuery.isError) {
+        setStepError('Load available staff before continuing.');
+        return;
+      }
+      if (!selectedStaff) {
+        setStepError('Choose a staff member or "Any available staff" to continue.');
+        return;
+      }
+      setStep(2);
+      return;
+    }
+
+    if (step === 2) {
+      if (dateInputError) {
+        setStepError(dateInputError);
+        dateInputRef.current?.focus();
+        return;
+      }
+      if (!date) {
+        setStepError('Choose a date to continue.');
+        dateInputRef.current?.focus();
+        return;
+      }
+      if (effectiveDateError) {
+        setStepError(effectiveDateError);
+        dateInputRef.current?.focus();
+        return;
+      }
+      if (slotsQuery.isLoading || slotsQuery.isFetching) {
+        setStepError('Wait for available times to finish loading.');
+        return;
+      }
+      if (slotsQuery.isError) {
+        setStepError('Load available times before continuing.');
+        return;
+      }
+      if (!validSelectedSlot) {
+        setStepError(
+          slotNoLongerAvailable
+            ? 'Your previously selected time is no longer available. Choose another time.'
+            : 'Choose an available time slot to continue.',
+        );
+        return;
+      }
+      if (authStatus === 'loading') {
+        setStepError('Checking your session… Please try again in a moment.');
+        return;
+      }
+      if (authStatus !== 'authenticated' || !me) {
+        writeDraft(salonId, {
+          step: 3,
+          selectedBranchId: activeBranchId,
+          selectedServiceId,
+          selectedStaffId,
+          date,
+          selectedSlot: validSelectedSlot,
+          details,
+        });
+        setAuthDialogOpen(true);
+        return;
+      }
+      setStep(3);
+      return;
+    }
+
+    setStep((current) => Math.min(current + 1, BOOKING_STEPS.length - 1));
+  };
+
+  const handleAuthenticated = (loggedInMe: MeResponse) => {
+    applyProfileToDetails(loggedInMe, true);
+    pendingAuthStepRef.current = false;
+    setAuthDialogOpen(false);
+    setStepError(null);
+    setStep(3);
+  };
+
+  const handleDetailsChange = (patch: Partial<BookingDetails>) => {
+    (Object.keys(patch) as (keyof BookingDetails)[]).forEach((key) => {
+      editedFieldsRef.current.add(key);
+    });
+    setDetails((current) => ({ ...current, ...patch }));
+  };
+
+  if (confirmedBooking) {
+    const confirmedDate = formatBookingDate(confirmedBooking.startsAt, confirmedBooking.branchTimezone);
+    const confirmedTime = formatSlotTime(confirmedBooking.startsAt, confirmedBooking.branchTimezone);
+    const confirmedVisitorTime = formatVisitorTimeNote(
+      confirmedBooking.startsAt,
+      confirmedBooking.branchTimezone,
+    );
+    const isPending = confirmedBooking.status === 'PENDING';
+
     return (
-      <Container className="py-10 md:py-16">
-        <div className="mx-auto max-w-3xl rounded-[1.75rem] border border-[#f0e2d7] bg-white p-6 shadow-[0_12px_36px_rgba(74,49,32,0.1)] md:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#925a2a]">Demo only</p>
-          <h1 ref={headingRef} tabIndex={-1} className="mt-3 font-display text-4xl focus:outline-none md:text-5xl">{heading}</h1>
-          <p className="mt-4 rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] p-4 text-sm leading-relaxed text-ash" role="status">
-            This is a booking preview. No appointment was submitted or saved, and no payment was processed.
-          </p>
-          <dl className="mt-7 divide-y divide-[#f0e2d7]">
-            <SummaryRow label="Salon" value={salon.displayName} />
-            <SummaryRow label="Branch" value={selectedOption.branch.name} />
-            <SummaryRow label="Service" value={selectedOption.service.name} />
-            <SummaryRow label="Staff" value={selectedStaff.displayName} />
-            <SummaryRow label="Date and time" value={`${formatDay(date)} at ${time} (${selectedOption.branch.timezone})`} />
-            <SummaryRow label="Payment preference" value={paymentMethod === 'pay-at-salon' ? 'Pay at the salon' : 'Online payment preview'} />
-            <SummaryRow label="Customer" value={details.name} />
-          </dl>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button to={`/salons/${salon.slug}`} size="lg">Back to salon</Button>
-            <Button to="/salons" variant="outline" size="lg">Browse salons</Button>
+      <div className="min-h-screen bg-[#fcf8f5]">
+        <Container className="py-10 md:py-16">
+          <div className="mx-auto max-w-3xl rounded-[1.75rem] border border-[#f0e2d7] bg-white p-6 shadow-[0_12px_36px_rgba(74,49,32,0.1)] md:p-10">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span className="flex size-14 items-center justify-center rounded-full bg-ink text-white">
+                <Check width={26} height={26} />
+              </span>
+              <span className="rounded-full border border-[#c9ad93] bg-[#fcf8f5] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#754a28]">
+                {isPending ? 'Pending confirmation' : 'Confirmed'}
+              </span>
+            </div>
+
+            <h1 ref={headingRef} tabIndex={-1} className="mt-6 font-display text-4xl focus:outline-none md:text-5xl">
+              {isPending ? 'Booking request sent' : 'You are booked.'}
+            </h1>
+            <p className="mt-3 text-base leading-relaxed text-ash" role="status">
+              {isPending
+                ? `Your request at ${confirmedBooking.salonName} has been received.`
+                : `Your appointment at ${confirmedBooking.salonName} is confirmed. Please pay ${formatPrice(confirmedBooking.price, confirmedBooking.currencyCode)} at the salon when you arrive.`}
+            </p>
+
+            <div className="mt-6 rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] px-5 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#925a2a]">Booking reference</p>
+              <p className="mt-1 font-display text-2xl text-ink">{confirmedBooking.reference}</p>
+            </div>
+
+            <dl className="mt-7 divide-y divide-[#f0e2d7]">
+              <SummaryRow label="Salon" value={confirmedBooking.salonName} />
+              <SummaryRow label="Branch" value={confirmedBooking.branchName} />
+              <SummaryRow
+                label="Service"
+                value={`${confirmedBooking.serviceName} (${formatDuration(confirmedBooking.durationMinutes)})`}
+              />
+              <SummaryRow label="Staff" value={confirmedBooking.staffName} />
+              <SummaryRow
+                label="Date and time"
+                value={`${confirmedDate} at ${confirmedTime} (${confirmedBooking.branchTimezone})`}
+              />
+              {confirmedVisitorTime && <SummaryRow label="Your local time" value={confirmedVisitorTime} />}
+              <SummaryRow
+                label="Payment"
+                value={`${formatPrice(confirmedBooking.price, confirmedBooking.currencyCode)} · Pay at the salon`}
+              />
+              <SummaryRow label="Customer" value={confirmedBooking.customerName} />
+              <SummaryRow label="Mobile" value={confirmedBooking.customerPhone} />
+              {confirmedBooking.customerEmail && <SummaryRow label="Email" value={confirmedBooking.customerEmail} />}
+              {confirmedBooking.notes && <SummaryRow label="Additional note" value={confirmedBooking.notes} />}
+            </dl>
+
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button to="/account/appointments" size="lg">My appointments</Button>
+              <Button to={`/salons/${confirmedBooking.salonSlug}`} variant="outline" size="lg">
+                Back to {confirmedBooking.salonName}
+              </Button>
+              <Button type="button" variant="outline" size="lg" onClick={resetForAnotherBooking}>
+                Book another service
+              </Button>
+            </div>
           </div>
-        </div>
-      </Container>
+        </Container>
+      </div>
     );
   }
+
+  const heading = BOOKING_STEPS[step];
 
   return (
     <div className="min-h-screen bg-[#fcf8f5]">
@@ -176,12 +699,9 @@ export default function BookingFlow() {
             Book at {salon.displayName}
           </h1>
         </header>
-        <p className="mt-5 rounded-xl border border-[#e7d8c5] bg-white/70 px-4 py-3 text-sm text-ash" role="status">
-          Booking preview only: staff are fetched from the salon; availability is sample data. Your appointment will not be submitted and no payment will be processed.
-        </p>
 
         <div className="mt-8">
-          <Stepper current={step} onNavigate={setStep} steps={BOOKING_STEPS} />
+          <Stepper current={step} onNavigate={navigateViaStepper} steps={BOOKING_STEPS} />
         </div>
 
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)] lg:gap-10">
@@ -194,6 +714,12 @@ export default function BookingFlow() {
             >
               {heading}
             </h2>
+
+            {stepError && (
+              <div className="mt-5">
+                <Notice>{stepError}</Notice>
+              </div>
+            )}
 
             {step === 0 && (
               <div className="mt-6">
@@ -253,8 +779,7 @@ export default function BookingFlow() {
                               aria-pressed={selected}
                               onClick={() => {
                                 setSelectedStaffId(staff.id);
-                                setDate(null);
-                                setTime(null);
+                                clearDateTimeState();
                               }}
                               className={`flex min-h-20 w-full items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                 selected ? 'border-[#b8792b] bg-[#fff6ed]' : 'border-[#e7d8c5] hover:bg-[#fcf8f5]'
@@ -283,59 +808,130 @@ export default function BookingFlow() {
 
             {step === 2 && selectedOption && selectedStaff && (
               <div className="mt-6 space-y-8">
-                <p className="text-sm text-ash">Sample availability · times shown in {selectedOption.branch.timezone}.</p>
-                <fieldset>
+                <p className="text-sm text-ash">
+                  Available times are calculated from the salon&apos;s schedule and shown in{' '}
+                  <strong className="font-medium text-ink">{effectiveTimezone ?? selectedOption.branch.timezone}</strong>.
+                </p>
+
+                <fieldset className="space-y-5">
                   <legend className="text-sm font-medium">Choose a day</legend>
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-                    {dateChoices.map((day) => (
-                      <button
-                        key={day}
-                        type="button"
-                        aria-pressed={date === day}
-                        onClick={() => {
-                          setDate(day);
-                          setTime(null);
-                        }}
-                        className={`min-h-12 w-full min-w-0 rounded-xl border px-2 py-2 text-center text-sm leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                          date === day ? 'border-ink bg-ink text-white' : 'border-[#c9ad93] bg-white hover:bg-[#fcf8f5]'
-                        }`}
-                      >
-                        {formatDay(day)}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+                    {dateChoices.map((day) => {
+                      const rel = relativeDayLabel(day, branchTimezone);
+                      const selected = date === day && !effectiveDateError;
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => selectDate(day)}
+                          className={`min-h-12 w-full min-w-0 rounded-xl border px-2 py-2 text-center text-sm leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                            selected ? 'border-ink bg-ink text-white' : 'border-[#c9ad93] bg-white hover:bg-[#fcf8f5]'
+                          }`}
+                        >
+                          <span className="block">{formatDay(day)}</span>
+                          {rel && (
+                            <span className={`mt-0.5 block text-[11px] ${selected ? 'text-white/80' : 'text-ash'}`}>
+                              {rel}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="max-w-xs">
+                    <TextField
+                      ref={dateInputRef}
+                      label="Or choose another date"
+                      name="bookingDate"
+                      type="date"
+                      min={minDate}
+                      max={maxDate}
+                      value={dateInput}
+                      error={effectiveDateError ?? undefined}
+                      hint={minDate && maxDate ? `Available from ${formatDayWithYear(minDate)} up to ${formatDayWithYear(maxDate)}.` : undefined}
+                      onChange={(event) => selectDate(event.target.value)}
+                    />
                   </div>
                 </fieldset>
-                {date && (
-                  <fieldset>
-                    <legend className="text-sm font-medium">Choose a time</legend>
+
+                {nextDateMessage && (
+                  <Notice tone="info">{nextDateMessage}</Notice>
+                )}
+
+                {date && !effectiveDateError && (
+                  <fieldset aria-live="polite">
+                    <legend className="text-sm font-medium">
+                      Choose a time for {formatDay(date)}
+                    </legend>
+                    {slotNoLongerAvailable && (
+                      <div className="mt-3">
+                        <Notice>Your previously selected time is no longer available. Please choose another time.</Notice>
+                      </div>
+                    )}
                     {slotsQuery.isLoading ? (
-                      <Spinner label="Loading sample availability" />
+                      <Spinner label="Loading available times" />
                     ) : slotsQuery.isError ? (
-                      <p role="alert" className="mt-3 text-sm text-ash">Sample time slots could not be loaded.</p>
-                    ) : slotsQuery.data?.length ? (
-                      <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
-                        {slotsQuery.data.map((slot) => (
-                          <li key={slot.time}>
-                            <button
-                              type="button"
-                              disabled={!slot.available}
-                              aria-pressed={time === slot.time}
-                              onClick={() => setTime(slot.time)}
-                              className={`min-h-11 w-full rounded-lg border px-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                time === slot.time
-                                  ? 'border-ink bg-ink text-white'
-                                  : slot.available
-                                    ? 'border-[#c9ad93] bg-white hover:bg-[#fcf8f5]'
-                                    : 'cursor-not-allowed border-[#eadfd5] text-ash/60 line-through'
-                              }`}
-                            >
-                              {slot.time}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                      <div role="alert" className="mt-3 rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] p-4 text-sm text-ash">
+                        <p>Available times could not be loaded.</p>
+                        <button
+                          type="button"
+                          onClick={() => void slotsQuery.refetch()}
+                          className="link-underline mt-2 font-medium text-ink"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    ) : availableSlots.length ? (
+                      <>
+                        <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+                          {availableSlots.map((slot) => {
+                            const selected = validSelectedSlot?.startsAt === slot.startsAt;
+                            const label = effectiveTimezone
+                              ? formatSlotTime(slot.startsAt, effectiveTimezone, slot.localTime)
+                              : slot.localTime;
+                            return (
+                              <li key={slot.startsAt}>
+                                <button
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    setSelectedSlot(slot);
+                                    setStepError(null);
+                                  }}
+                                  className={`min-h-11 w-full rounded-lg border px-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                    selected
+                                      ? 'border-ink bg-ink text-white'
+                                      : 'border-[#c9ad93] bg-white hover:bg-[#fcf8f5]'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        {visitorTimeNote && (
+                          <p className="mt-3 text-xs text-ash">
+                            That is {visitorTimeNote}.
+                          </p>
+                        )}
+                      </>
                     ) : (
-                      <p className="mt-3 text-sm text-ash">No sample times are available for this date.</p>
+                      <div className="mt-3 space-y-3 rounded-xl bg-[#fcf8f5] p-4">
+                        <p className="text-sm text-ash">
+                          No times are available for {formatDay(date)}. Choose another day or check the next open day.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={findingNextDate}
+                          onClick={() => void handleFindNextAvailableDate()}
+                        >
+                          {findingNextDate ? 'Checking upcoming days…' : 'Show next available date'}
+                        </Button>
+                      </div>
                     )}
                   </fieldset>
                 )}
@@ -343,74 +939,140 @@ export default function BookingFlow() {
             )}
 
             {step === 3 && (
-              <div className="mt-6">
-                <p className="mb-5 text-sm text-ash">Your details are only kept in this preview and will not be submitted.</p>
-                <DetailsStep
-                  details={details}
-                  onChange={(patch) => setDetails((current) => ({ ...current, ...patch }))}
-                  onSubmit={goNext}
-                  submitting={false}
-                  submitLabel="Continue to payment"
-                />
+              <div className="mt-6 space-y-6">
+                {me ? (
+                  <>
+                    <p className="rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] px-4 py-3 text-sm text-ash" role="status">
+                      Signed in as <strong className="font-medium text-ink">{me.fullName}</strong>. Your details are filled in below — edit any field if needed or add a note (within 50 words).
+                    </p>
+                    <DetailsStep
+                      details={details}
+                      onChange={handleDetailsChange}
+                      onSubmit={() => {
+                        setStepError(null);
+                        setStep(4);
+                      }}
+                      submitting={false}
+                      submitLabel="Review & pay"
+                    />
+                  </>
+                ) : (
+                  <div className="space-y-4 rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] p-5">
+                    <p className="text-sm text-ash">Please log in or create an account to continue with your booking details.</p>
+                    <Button type="button" onClick={() => setAuthDialogOpen(true)}>
+                      Log in or create account
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
-            {step === 4 && selectedOption && (
+            {step === 4 && selectedOption && selectedStaff && date && validSelectedSlot && formattedSelectedTime && (
               <form
-                className="mt-6 space-y-6"
+                className="mt-6 space-y-7"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  setPreviewComplete(true);
+                  setStepError(null);
+                  if (authStatus !== 'authenticated' || !me) {
+                    setAuthDialogOpen(true);
+                    return;
+                  }
+                  if (effectiveDateError || !validSelectedSlot) {
+                    setStepError('Your selected date or time is no longer valid. Go back to choose another slot.');
+                    return;
+                  }
+                  createBooking.mutate();
                 }}
               >
                 <fieldset className="space-y-3">
-                  <legend className="mb-3 text-sm font-medium">Choose a payment preference</legend>
-                  <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-[#e7d8c5] p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+                  <legend className="mb-3 text-sm font-medium">Payment option</legend>
+                  <label className="flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border border-[#b8792b] bg-[#fffaf4] p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
                     <input
                       type="radio"
                       name="paymentMethod"
-                      value="pay-at-salon"
-                      checked={paymentMethod === 'pay-at-salon'}
-                      onChange={() => setPaymentMethod('pay-at-salon')}
-                      className="size-4 accent-[#925a2a]"
+                      value="PAY_AT_SALON"
+                      checked
+                      readOnly
+                      className="mt-1 size-4 accent-[#925a2a]"
                     />
-                    <span>
-                      <span className="block font-medium">Pay at the salon</span>
-                      <span className="mt-1 block text-sm text-ash">Payment is not collected in this preview.</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">Pay at the salon</span>
+                        <span className="rounded-full bg-[#fff0e2] px-2.5 py-0.5 text-xs font-medium text-[#754a28]">
+                          Available
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-sm text-ash">
+                        Pay {formatPrice(selectedOption.service.price, selectedOption.service.currencyCode)} directly at the salon on arrival. No online charge today.
+                      </span>
                     </span>
                   </label>
-                  <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-[#e7d8c5] p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+
+                  <label
+                    aria-disabled="true"
+                    className="flex min-h-16 cursor-not-allowed items-start gap-3 rounded-xl border border-[#e7d8c5] bg-[#faf7f4] p-4 opacity-70"
+                  >
                     <input
                       type="radio"
                       name="paymentMethod"
-                      value="online-preview"
-                      checked={paymentMethod === 'online-preview'}
-                      onChange={() => setPaymentMethod('online-preview')}
-                      className="size-4 accent-[#925a2a]"
+                      value="CARD_UNAVAILABLE"
+                      disabled
+                      className="mt-1 size-4"
                     />
-                    <span>
-                      <span className="block font-medium">Online payment</span>
-                      <span className="mt-1 block text-sm text-ash">Preview only · no card details or charge.</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-ash">Online card payment</span>
+                        <span className="rounded-full border border-[#e7d8c5] bg-white px-2.5 py-0.5 text-xs text-ash">
+                          Unavailable
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-sm text-ash">
+                        Online card payments are not enabled yet. Please continue with Pay at the salon.
+                      </span>
                     </span>
                   </label>
                 </fieldset>
-                <p className="rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] p-4 text-sm leading-relaxed text-ash">
-                  This is a UI prototype. Your appointment will not be saved, and no payment will be processed.
-                </p>
-                <Button type="submit" size="lg" className="w-full sm:w-auto">Preview confirmation</Button>
+
+                <div className="rounded-xl border border-[#f0e2d7] bg-[#fcf8f5] p-5">
+                  <h3 className="font-display text-xl">Final booking review</h3>
+                  <dl className="mt-3 divide-y divide-[#f0e2d7]">
+                    <SummaryRow label="Salon" value={salon.displayName} />
+                    <SummaryRow label="Branch" value={selectedOption.branch.name} />
+                    <SummaryRow
+                      label="Service"
+                      value={`${selectedOption.service.name} (${formatDuration(selectedOption.service.durationMinutes)})`}
+                    />
+                    <SummaryRow label="Staff" value={selectedStaff.displayName} />
+                    <SummaryRow
+                      label="Date & time"
+                      value={`${formatDayWithYear(date)} at ${formattedSelectedTime} (${effectiveTimezone ?? selectedOption.branch.timezone})`}
+                    />
+                    {visitorTimeNote && <SummaryRow label="Your local time" value={visitorTimeNote} />}
+                    <SummaryRow label="Customer" value={details.name} />
+                    <SummaryRow label="Mobile" value={details.phone} />
+                    {details.email && <SummaryRow label="Email" value={details.email} />}
+                    {details.notes.trim() && <SummaryRow label="Additional note" value={details.notes.trim()} />}
+                    <SummaryRow
+                      label="Amount due at salon"
+                      value={formatPrice(selectedOption.service.price, selectedOption.service.currencyCode)}
+                    />
+                  </dl>
+                </div>
+
+                <Button type="submit" size="lg" disabled={createBooking.isPending} className="w-full sm:w-auto">
+                  {createBooking.isPending ? 'Confirming booking…' : 'Confirm booking'}
+                </Button>
               </form>
             )}
 
             {step > 0 && (
               <div className="mt-7 flex flex-wrap gap-3 border-t border-[#f0e2d7] pt-5">
-                <Button type="button" variant="outline" onClick={goBack}>Back</Button>
+                <Button type="button" variant="outline" disabled={createBooking.isPending} onClick={goBack}>
+                  Back
+                </Button>
                 {step < 3 && (
-                  <Button
-                    type="button"
-                    onClick={goNext}
-                    disabled={step === 1 ? !selectedStaff : !date || !time}
-                  >
-                    Continue
+                  <Button type="button" onClick={validateStepAndAdvance}>
+                    {step === 2 && authStatus === 'anonymous' ? 'Continue to details' : 'Continue'}
                   </Button>
                 )}
               </div>
@@ -420,15 +1082,21 @@ export default function BookingFlow() {
           <BookingSummary
             salonName={salon.displayName}
             branchName={selectedOption?.branch.name}
-            branchTimezone={selectedOption?.branch.timezone}
+            branchTimezone={effectiveTimezone}
             service={selectedOption?.service}
             staffName={selectedStaff?.displayName}
-            date={date}
-            time={time}
-            paymentMethod={paymentMethod}
+            date={date && !effectiveDateError ? date : null}
+            time={formattedSelectedTime}
+            visitorTimeNote={visitorTimeNote}
           />
         </div>
       </Container>
+
+      <AuthDialog
+        open={authDialogOpen}
+        onClose={() => setAuthDialogOpen(false)}
+        onAuthenticated={handleAuthenticated}
+      />
     </div>
   );
 }
@@ -441,7 +1109,7 @@ function BookingSummary({
   staffName,
   date,
   time,
-  paymentMethod,
+  visitorTimeNote,
 }: {
   salonName: string;
   branchName?: string;
@@ -450,7 +1118,7 @@ function BookingSummary({
   staffName?: string;
   date: string | null;
   time: string | null;
-  paymentMethod: PaymentMethod;
+  visitorTimeNote: string | null;
 }) {
   return (
     <aside aria-labelledby="booking-summary-heading" className="rounded-[1.5rem] border border-[#f0e2d7] bg-white p-5 shadow-[0_8px_24px_rgba(74,49,32,0.06)] lg:sticky lg:top-24">
@@ -462,17 +1130,18 @@ function BookingSummary({
         <SummaryRow label="Staff" value={staffName} />
         <SummaryRow label="Date" value={date ? formatDay(date) : undefined} />
         <SummaryRow label="Time" value={time && branchTimezone ? `${time} (${branchTimezone})` : time} />
-        <SummaryRow label="Payment preference" value={paymentMethod === 'pay-at-salon' ? 'Pay at the salon' : 'Online payment preview'} />
+        {visitorTimeNote && <SummaryRow label="Local time" value={visitorTimeNote} />}
+        <SummaryRow label="Payment" value="Pay at the salon" />
       </dl>
       <p className="mt-5 flex items-baseline justify-between gap-4 border-t border-[#f0e2d7] pt-4">
-        <span className="text-sm text-ash">Estimated total</span>
+        <span className="text-sm text-ash">Total due at salon</span>
         <span className="font-display text-2xl text-[#754a28]">
           {service ? formatPrice(service.price, service.currencyCode) : '—'}
         </span>
       </p>
       <p className="mt-3 flex items-center gap-2 text-xs text-ash">
         <Star width={14} height={14} className="text-[#b8792b]" />
-        Demo summary · no charge
+        Pay at the salon on arrival
       </p>
     </aside>
   );

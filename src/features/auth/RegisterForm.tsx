@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyServerErrors } from '@/lib/formErrors';
 import { normalizePhone } from '@/lib/phone';
+import type { MeResponse } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice, TextField } from '@/components/ui/Form';
 import { useAuth } from './AuthProvider';
@@ -10,7 +11,7 @@ import { registerSchema, type RegisterForm as RegisterValues } from './schemas';
 
 const FIELDS = ['fullName', 'email', 'phone', 'password'] as const;
 
-export default function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
+export default function RegisterForm({ onSuccess }: { onSuccess: (me: MeResponse) => void }) {
   const { register: signUp } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<RegisterValues>({
@@ -21,13 +22,13 @@ export default function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   const submit = handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await signUp({
+      const me = await signUp({
         fullName: v.fullName.trim(),
         email: v.email.trim(),
         phone: v.phone.trim() ? normalizePhone(v.phone) : undefined,
         password: v.password,
       });
-      onSuccess();
+      onSuccess(me);
     } catch (e) {
       setFormError(applyServerErrors(e, setError, FIELDS));
     }

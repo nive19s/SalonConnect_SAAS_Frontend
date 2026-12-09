@@ -1,6 +1,7 @@
 import { request } from './client';
 import type {
   PageResponse,
+  PublicAvailability,
   PublicBookableStaff,
   PublicSalonProfile,
   PublicSalonSearchResult,
@@ -37,4 +38,20 @@ export const marketplaceApi = {
         + `/services/${encodeURIComponent(serviceId)}/staff`,
       { auth: false, signal },
     ),
+  getAvailability: (
+    slug: string,
+    branchId: string,
+    serviceId: string,
+    date: string,
+    staffUserId?: string,
+    signal?: AbortSignal,
+  ) => {
+    const search = new URLSearchParams({ date });
+    if (staffUserId) search.set('staffUserId', staffUserId);
+    return request<PublicAvailability>(
+      `/api/v1/public/salons/${encodeURIComponent(slug)}/branches/${encodeURIComponent(branchId)}`
+        + `/services/${encodeURIComponent(serviceId)}/availability?${search.toString()}`,
+      { auth: false, signal },
+    );
+  },
 };

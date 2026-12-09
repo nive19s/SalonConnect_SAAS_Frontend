@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import AuthLayout from '@/features/auth/AuthLayout';
 import RegisterForm from '@/features/auth/RegisterForm';
@@ -10,21 +10,19 @@ export default function RegisterPage() {
   const { status, me } = useAuth();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: { pathname: string; search?: string } } | null)?.from;
+  const returnTarget = from && from.pathname !== '/login' && from.pathname !== '/register'
+    ? `${from.pathname}${from.search ?? ''}`
+    : null;
 
-  // After registration a new user has no memberships, so they go to /account.
-  // If they were registering to accept an invitation, honour the "from" path.
   if (status === 'authenticated' && me) {
-    if (from && from.pathname !== '/login' && from.pathname !== '/register') {
-      return null;
-    }
+    if (returnTarget) return <Navigate to={returnTarget} replace />;
     return <RoleRedirect />;
   }
 
   const handleSuccess = () => {
-    if (from && from.pathname !== '/login' && from.pathname !== '/register') {
-      navigate(`${from.pathname}${from.search ?? ''}`, { replace: true });
+    if (returnTarget) {
+      navigate(returnTarget, { replace: true });
     } else {
-      // New users → account page; RoleRedirect drives them there once me is loaded
       navigate('/account', { replace: true });
     }
   };

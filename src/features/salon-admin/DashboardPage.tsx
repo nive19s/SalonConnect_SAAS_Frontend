@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { branchScheduleApi } from '@/api/branch-schedule.api';
 import { catalogueApi } from '@/api/catalogue.api';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
@@ -52,6 +53,14 @@ export default function DashboardPage() {
       }))
       : [],
   });
+  const branchScheduleQueries = useQueries({
+    queries: can('MANAGE_STAFF_SCHEDULES')
+      ? manageableBranches.map((branch) => ({
+        queryKey: ['branch-schedule', membership.salonBusinessId, branch.id],
+        queryFn: () => branchScheduleApi.getSchedule(membership.salonBusinessId, branch.id),
+      }))
+      : [],
+  });
   const workingHoursQueries = useQueries({
     queries: can('MANAGE_STAFF_SCHEDULES')
       ? manageableBranches.map((branch) => ({
@@ -65,6 +74,8 @@ export default function DashboardPage() {
     .map((member) => member.userId));
   const hasServiceAssignments = eligibilityQueries.some((query) =>
     query.data?.some((eligibility) => activeStaffIds.has(eligibility.staffUserId))) ?? false;
+  const hasBranchOpeningHours = branchScheduleQueries.some((query) =>
+    (query.data?.openingHours.length ?? 0) > 0);
   const hasWorkingHours = workingHoursQueries.some((query) =>
     query.data?.some((staff) => staff.ranges.length > 0)) ?? false;
 
@@ -84,7 +95,13 @@ export default function DashboardPage() {
       note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must assign services.',
     },
     {
-      label: 'Set working hours',
+      label: 'Set branch opening hours',
+      state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasBranchOpeningHours ? 'done' : 'todo',
+      to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/schedule' : undefined,
+      note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must set opening hours.',
+    },
+    {
+      label: 'Set staff working hours',
       state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasWorkingHours ? 'done' : 'todo',
       to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/schedule' : undefined,
       note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must set working hours.',
@@ -103,6 +120,7 @@ export default function DashboardPage() {
       {can('MANAGE_STAFF_SCHEDULES') && (
         members.isError
         || eligibilityQueries.some((query) => query.isError)
+        || branchScheduleQueries.some((query) => query.isError)
         || workingHoursQueries.some((query) => query.isError)
       ) && (
         <Notice>We could not load staff setup progress. Please try again.</Notice>

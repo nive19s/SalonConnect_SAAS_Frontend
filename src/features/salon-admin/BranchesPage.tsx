@@ -102,6 +102,11 @@ export default function BranchesPage() {
                     {b.published ? 'Unpublish' : 'Publish'}
                   </Button>
                 )}
+                {can('MANAGE_STAFF_SCHEDULES') && (
+                  <Button variant="outline" size="md" to={`/salon/schedule?branch=${encodeURIComponent(b.id)}`}>
+                    Opening hours
+                  </Button>
+                )}
               </div>
             </div>
             {!b.published && salon?.status !== 'ACTIVE' && (

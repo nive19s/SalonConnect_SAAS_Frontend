@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import AuthLayout from '@/features/auth/AuthLayout';
 import LoginForm from '@/features/auth/LoginForm';
@@ -11,21 +11,19 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+  const returnTarget = from && from.pathname !== '/login' && from.pathname !== '/register'
+    ? `${from.pathname}${from.search ?? ''}`
+    : null;
 
-  // If already authenticated, redirect to role-appropriate page or the page they came from.
   if (status === 'authenticated' && me) {
-    if (from && from.pathname !== '/login' && from.pathname !== '/register') {
-      // respect explicit "from" (e.g. a guarded route that redirected to login)
-      return null; // let RoleRedirect below handle the state
-    }
+    if (returnTarget) return <Navigate to={returnTarget} replace />;
     return <RoleRedirect />;
   }
 
   const handleSuccess = () => {
-    if (from && from.pathname !== '/login' && from.pathname !== '/register') {
-      navigate(`${from.pathname}${from.search ?? ''}`, { replace: true });
+    if (returnTarget) {
+      navigate(returnTarget, { replace: true });
     } else {
-      // LoginForm will re-render; RoleRedirect will fire once me is set
       navigate('/', { replace: true });
     }
   };

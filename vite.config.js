@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   build: {
-    target: 'es2019',
+    target: 'es2020',
     sourcemap: false,
     rollupOptions: {
       output: {

@@ -169,6 +169,17 @@ export interface PublicBookableStaff {
   title: string | null;
 }
 
+export interface PublicAvailability {
+  date: string;
+  timezone: string;
+  slots: PublicAvailabilitySlot[];
+}
+
+export interface PublicAvailabilitySlot {
+  startsAt: string;
+  localTime: string;
+}
+
 export interface PublicSalonReview {
   id: string;
   customerName: string;
@@ -325,6 +336,102 @@ export interface TeamStaffWorkingHours {
 
 export interface TeamStaffWorkingHoursRequest {
   ranges: WorkingTimeRange[];
+}
+
+export interface BranchSchedule {
+  branchId: string;
+  timezone: string;
+  slotIntervalMinutes: number;
+  openingHours: WorkingTimeRange[];
+  version: number | null;
+}
+
+export interface BranchScheduleRequest {
+  slotIntervalMinutes: number;
+  openingHours: WorkingTimeRange[];
+  version: number | null;
+}
+
+export interface DayTimeRange {
+  start: string;
+  end: string;
+}
+
+export interface BranchSpecialDay {
+  date: string;
+  closed: boolean;
+  hours: DayTimeRange[];
+  note: string | null;
+}
+
+export interface BranchSpecialDayRequest {
+  closed: boolean;
+  hours: DayTimeRange[];
+  note?: string;
+}
+
+export type BookingStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'CHECKED_IN'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'EXPIRED'
+  | 'NO_SHOW';
+
+export type BookingPaymentMethod = 'PAY_AT_SALON';
+
+export type BookingPaymentStatus = 'NOT_REQUIRED' | 'PENDING' | 'PAID' | 'REFUNDED';
+
+export interface CreateBookingRequest {
+  salonSlug: string;
+  branchId: string;
+  serviceId: string;
+  staffUserId?: string;
+  startsAt: string;
+  paymentMethod: BookingPaymentMethod;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  notes?: string;
+}
+
+export interface BookingStatusHistoryEntry {
+  fromStatus: BookingStatus | null;
+  toStatus: BookingStatus;
+  reason: string | null;
+  changedAt: string;
+}
+
+export interface BookingRecord {
+  id: string;
+  reference: string;
+  salonBusinessId: string;
+  salonSlug: string;
+  salonName: string;
+  branchId: string;
+  branchName: string;
+  branchTimezone: string;
+  serviceId: string;
+  serviceName: string;
+  staffUserId: string;
+  staffName: string;
+  durationMinutes: number;
+  price: number;
+  currencyCode: string;
+  startsAt: string;
+  endsAt: string;
+  status: BookingStatus;
+  paymentMethod: BookingPaymentMethod;
+  paymentStatus: BookingPaymentStatus;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  notes: string | null;
+  createdAt: string;
+  history: BookingStatusHistoryEntry[];
 }
 
 export interface PlatformSalonPage {

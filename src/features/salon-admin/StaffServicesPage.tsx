@@ -9,6 +9,7 @@ import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { todayInZone } from '@/lib/dates';
 import { useActiveSalon } from './ActiveSalon';
 
 function toggleId(ids: string[], id: string, checked: boolean): string[] {
@@ -18,14 +19,6 @@ function toggleId(ids: string[], id: string, checked: boolean): string[] {
 
 function sameIds(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((id) => right.includes(id));
-}
-
-function todayLocalDate(): string {
-  const date = new Date();
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 interface SaveAssignments {
@@ -43,7 +36,7 @@ export default function StaffServicesPage() {
   const salonId = membership.salonBusinessId;
   const queryClient = useQueryClient();
   const [selectedBranchId, setSelectedBranchId] = useState('');
-  const [effectiveFrom, setEffectiveFrom] = useState(todayLocalDate);
+  const [effectiveFrom, setEffectiveFrom] = useState(() => todayInZone());
   const [serviceDrafts, setServiceDrafts] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
