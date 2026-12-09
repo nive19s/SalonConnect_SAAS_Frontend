@@ -122,6 +122,10 @@ export interface PublicSalonSearchResult {
   countryCode: string;
   defaultCurrency: string;
   branches: PublicBranchSummary[];
+  serviceCategories: string[];
+  serviceNames?: string[];
+  rating?: number;
+  ratingCount?: number;
 }
 
 export interface PublicBranchSummary {
@@ -131,7 +135,7 @@ export interface PublicBranchSummary {
   addressLine1: string;
 }
 
-export interface PublicSalonProfile extends Omit<PublicSalonSearchResult, 'branches'> {
+export interface PublicSalonProfile extends Omit<PublicSalonSearchResult, 'branches' | 'serviceCategories' | 'serviceNames'> {
   branches: PublicBranch[];
 }
 

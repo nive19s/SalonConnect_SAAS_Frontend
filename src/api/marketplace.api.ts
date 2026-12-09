@@ -5,6 +5,7 @@ export interface SalonSearchParams {
   query?: string;
   city?: string;
   service?: string;
+  sort?: 'name-asc' | 'name-desc';
   page?: number;
   size?: number;
 }
@@ -15,6 +16,7 @@ export const marketplaceApi = {
     if (params.query) search.set('query', params.query);
     if (params.city) search.set('city', params.city);
     if (params.service) search.set('service', params.service);
+    if (params.sort) search.set('sort', params.sort);
     search.set('page', String(params.page ?? 0));
     search.set('size', String(params.size ?? 12));
     return request<PageResponse<PublicSalonSearchResult>>(
