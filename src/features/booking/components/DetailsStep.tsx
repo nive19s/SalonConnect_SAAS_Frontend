@@ -9,9 +9,10 @@ interface Props {
   onChange: (patch: Partial<BookingDetails>) => void;
   onSubmit: () => void;
   submitting: boolean;
+  submitLabel?: string;
 }
 
-export default function DetailsStep({ details, onChange, onSubmit, submitting }: Props) {
+export default function DetailsStep({ details, onChange, onSubmit, submitting, submitLabel = 'Confirm booking' }: Props) {
   const [errors, setErrors] = useState<Partial<Record<keyof BookingDetails, string>>>({});
 
   const handleSubmit = (e: FormEvent) => {
@@ -25,12 +26,12 @@ export default function DetailsStep({ details, onChange, onSubmit, submitting }:
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-8">
-      <TextField label="Full name" autoComplete="name" error={errors.name} {...bind('name')} />
-      <TextField label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" error={errors.phone} {...bind('phone')} />
+      <TextField label="Full name" autoComplete="name" required error={errors.name} {...bind('name')} />
+      <TextField label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" required error={errors.phone} {...bind('phone')} />
       <TextField label="Email (optional)" type="email" autoComplete="email" error={errors.email} {...bind('email')} />
       <TextField label="Notes for the salon (optional)" {...bind('notes')} />
       <Button type="submit" size="lg" disabled={submitting} className="w-full sm:w-auto">
-        {submitting ? 'Booking…' : 'Confirm booking'}
+        {submitting ? 'Booking…' : submitLabel}
       </Button>
     </form>
   );

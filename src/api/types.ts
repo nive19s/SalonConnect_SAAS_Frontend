@@ -136,6 +136,8 @@ export interface PublicBranchSummary {
 }
 
 export interface PublicSalonProfile extends Omit<PublicSalonSearchResult, 'branches' | 'serviceCategories' | 'serviceNames'> {
+  coverImageUrl?: string | null;
+  reviews?: PublicSalonReview[];
   branches: PublicBranch[];
 }
 
@@ -155,9 +157,19 @@ export interface PublicService {
   name: string;
   description: string | null;
   category: string | null;
+  imageUrl?: string | null;
   durationMinutes: number;
   price: number;
   currencyCode: string;
+}
+
+export interface PublicSalonReview {
+  id: string;
+  customerName: string;
+  rating: number;
+  createdAt: string;
+  serviceName?: string | null;
+  comment: string;
 }
 
 export interface PageResponse<T> {

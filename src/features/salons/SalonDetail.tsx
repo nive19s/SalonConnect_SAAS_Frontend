@@ -1,11 +1,53 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { marketplaceApi } from '@/api/marketplace.api';
+import type { PublicService } from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import Container from '@/components/ui/Container';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
-import ServiceMenu from './components/ServiceMenu';
+import { Star } from '@/components/ui/Icons';
+import { formatDuration, formatPrice } from '@/lib/format';
+
+interface SalonPhotoProps {
+  imageUrl?: string | null;
+  alt: string;
+  label: string;
+  priority?: boolean;
+}
+
+function SalonPhoto({ imageUrl, alt, label, priority = false }: SalonPhotoProps) {
+  const [failed, setFailed] = useState(false);
+  const initial = label.trim().charAt(0).toUpperCase() || 'S';
+
+  if (imageUrl && !failed) {
+    return (
+      <img
+        src={imageUrl}
+        alt={alt}
+        width={1200}
+        height={800}
+        loading={priority ? undefined : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
+        onError={() => setFailed(true)}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    );
+  }
+
+  return (
+    <div
+      role="img"
+      aria-label={`${label} photo placeholder`}
+      className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8]"
+    >
+      <span aria-hidden="true" className="font-display text-[clamp(5rem,16vw,12rem)] leading-none text-[#b8792b]/50">
+        {initial}
+      </span>
+    </div>
+  );
+}
 
 export default function SalonDetail() {
   const { salonId = '' } = useParams();
@@ -31,47 +73,226 @@ export default function SalonDetail() {
   }
 
   const s = salon.data;
+  const reviews = s.reviews ?? [];
+  const rating = s.rating ?? 0;
+  const reviewCount = s.ratingCount ?? reviews.length;
+  const categories = Array.from(new Map(
+    s.branches.flatMap((branch) => branch.services)
+      .map((service) => service.category?.trim() ?? '')
+      .filter((category): category is string => category.length > 0)
+      .map((category) => [category.toLowerCase(), category] as const),
+  ).values());
 
   return (
-    <Container className="py-8 md:py-12">
-      <Link to="/salons" className="link-underline text-sm">Back to all salons</Link>
+    <div className="relative min-h-screen overflow-x-clip bg-[#fcf8f5]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-56 -top-72 h-[38rem] w-[38rem] rounded-full border border-[#d49a4a]/60 md:-right-40 md:-top-80"
+      />
+      <Container className="relative py-6 md:py-10">
+        <Link to="/salons" className="link-underline text-sm">Back to all salons</Link>
 
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h1 className="font-display text-display">{s.displayName}</h1>
-          {s.description && <p className="mt-3 max-w-2xl text-lg text-ash">{s.description}</p>}
-        </div>
-        <Button href="#branches" size="lg">View branches</Button>
-      </div>
+        <header className="relative mt-5 isolate min-h-[25rem] overflow-hidden rounded-[1.75rem] border border-white/80 bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8] shadow-[0_12px_36px_rgba(74,49,32,0.12)] md:min-h-[30rem]">
+          <SalonPhoto
+            imageUrl={s.coverImageUrl}
+            alt={`${s.displayName} salon`}
+            label={s.displayName}
+            priority
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#211a16]/85 via-[#211a16]/45 to-[#211a16]/5" />
+          <div className="relative flex min-h-[25rem] flex-col justify-end p-6 text-white md:min-h-[30rem] md:p-10">
+            <p className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-white/40 bg-white/15 px-3 py-1.5 text-xs font-medium tracking-wide backdrop-blur-sm">
+              <span aria-hidden="true" className="text-[#f2c276]">✦</span>
+              SALON PROFILE
+            </p>
+            <h1 className="max-w-3xl font-display text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.98] tracking-[-0.045em]">
+              {s.displayName}
+            </h1>
+            {s.description && (
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/85 md:text-lg">
+                {s.description}
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <span
+                role="img"
+                aria-label={`Rated ${rating.toFixed(1)} out of 5 from ${reviewCount} reviews`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink shadow-sm"
+              >
+                <Star width={16} height={16} className="text-[#b8792b]" />
+                <span>{rating.toFixed(1)}</span>
+                <span className="font-normal text-ash">· {reviewCount} reviews</span>
+              </span>
+              <a
+                href="#services"
+                className="inline-flex min-h-11 items-center rounded-full border border-white/70 bg-white/10 px-5 text-sm font-medium backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                Explore services
+              </a>
+            </div>
+          </div>
+        </header>
 
-      <section id="branches" aria-labelledby="branches-heading" className="mt-12 scroll-mt-32">
-        <h2 id="branches-heading" className="font-display text-3xl md:text-4xl">Branches and services</h2>
-        <ul className="mt-8 space-y-10">
-          {s.branches.map((branch) => (
-            <li key={branch.id} className="border-t border-line pt-8">
-              <div className="grid gap-8 lg:grid-cols-[minmax(16rem,1fr)_2fr]">
-                <div>
-                  <h3 className="font-display text-2xl">{branch.name}</h3>
-                  <address className="mt-3 not-italic text-sm text-ash">
-                    {[branch.addressLine1, branch.addressLine2, branch.city, branch.postalCode]
-                      .filter(Boolean).join(', ')}
-                  </address>
-                  <p className="mt-2 text-sm text-ash">{branch.timezone}</p>
-                  {branch.contactPhone && (
-                    <a href={`tel:${branch.contactPhone}`} className="link-underline mt-3 inline-block text-sm">
-                      {branch.contactPhone}
-                    </a>
-                  )}
-                </div>
-                <div>
-                  <h4 className="mb-4 font-medium">Available services</h4>
-                  <ServiceMenu services={branch.services} />
-                </div>
+        <section id="services" aria-labelledby="services-heading" className="mt-12 scroll-mt-24 md:mt-16">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#925a2a]">Find your treatment</p>
+              <h2 id="services-heading" className="mt-2 font-display text-3xl md:text-4xl">Services & categories</h2>
+            </div>
+            {categories.length > 0 && (
+              <ul aria-label="Service categories" className="flex flex-wrap gap-2">
+                {categories.map((category) => (
+                  <li key={category} className="rounded-full border border-[#e7d8c5] bg-white/70 px-3 py-1.5 text-xs text-[#754a28]">
+                    {category}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {s.branches.length === 0 ? (
+            <p className="mt-6 rounded-2xl border border-[#f0e2d7] bg-white p-6 text-sm text-ash">
+              This salon has no published branches yet.
+            </p>
+          ) : (
+            <ul id="branches" className="mt-7 space-y-6">
+              {s.branches.map((branch) => (
+                <li key={branch.id}>
+                  <article className="rounded-[1.5rem] border border-[#f0e2d7] bg-white/90 p-5 shadow-[0_8px_24px_rgba(74,49,32,0.06)] md:p-7">
+                    <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#f0e2d7] pb-5">
+                      <div>
+                        <h3 className="font-display text-2xl md:text-3xl">{branch.name}</h3>
+                        <address className="mt-2 not-italic text-sm leading-relaxed text-ash">
+                          {[branch.addressLine1, branch.addressLine2, branch.city, branch.postalCode]
+                            .filter(Boolean).join(', ')}
+                        </address>
+                        <p className="mt-1 text-xs text-ash">{branch.timezone}</p>
+                      </div>
+                      {branch.contactPhone && (
+                        <a
+                          href={`tel:${branch.contactPhone}`}
+                          className="inline-flex min-h-11 items-center rounded-full border border-[#c9ad93] px-4 text-sm font-medium text-[#754a28] transition-colors hover:bg-[#fcf8f5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        >
+                          Call salon
+                        </a>
+                      )}
+                    </header>
+
+                    <h4 className="mb-4 mt-6 text-sm font-semibold">Available services</h4>
+                    {branch.services.length === 0 ? (
+                      <p className="rounded-xl bg-[#fcf8f5] p-4 text-sm text-ash">No services are listed for this branch yet.</p>
+                    ) : (
+                      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {branch.services.map((service) => (
+                          <li key={service.id}>
+                            <ServiceCard salonSlug={s.slug} branchId={branch.id} service={service} />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                </li>
+              ))}
+            </ul>
+          )}
+          {categories.length === 0 && (
+            <p className="mt-4 text-sm text-ash">Service categories will appear here as the salon adds them.</p>
+          )}
+        </section>
+
+        <section id="reviews" aria-labelledby="reviews-heading" className="mt-12 scroll-mt-24 md:mt-16">
+          <div className="mb-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#925a2a]">Guest experiences</p>
+            <h2 id="reviews-heading" className="mt-2 font-display text-3xl md:text-4xl">Customer reviews</h2>
+          </div>
+          <div className="grid gap-6 rounded-[1.5rem] border border-[#f0e2d7] bg-white/90 p-5 shadow-[0_8px_24px_rgba(74,49,32,0.06)] md:grid-cols-[minmax(12rem,0.7fr)_2fr] md:p-7">
+            <div className="flex flex-col justify-center border-b border-[#f0e2d7] pb-5 md:border-b-0 md:border-r md:pb-0 md:pr-7">
+              <p className="font-display text-6xl leading-none">{rating.toFixed(1)}</p>
+              <p className="mt-3 flex items-center gap-2 text-sm text-ash">
+                <Star width={16} height={16} className="text-[#b8792b]" />
+                <span>out of 5</span>
+              </p>
+              <p className="mt-2 text-sm text-ash">
+                {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+              </p>
+              {reviewCount === 0 && <p className="mt-1 text-xs text-ash">No ratings yet</p>}
+            </div>
+            {reviews.length > 0 ? (
+              <ul className="divide-y divide-[#f0e2d7]">
+                {reviews.map((review) => {
+                  const date = new Date(review.createdAt);
+                  const formattedDate = Number.isNaN(date.getTime())
+                    ? null
+                    : new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(date);
+
+                  return (
+                    <li key={review.id} className="py-5 first:pt-0 last:pb-0">
+                      <article>
+                        <header className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <h3 className="font-medium">{review.customerName}</h3>
+                            {review.serviceName && <p className="mt-1 text-xs text-ash">{review.serviceName}</p>}
+                          </div>
+                          {formattedDate && <time dateTime={review.createdAt} className="text-xs text-ash">{formattedDate}</time>}
+                        </header>
+                        <p className="mt-3 flex items-center gap-2 text-sm font-medium">
+                          <Star width={14} height={14} className="text-[#b8792b]" />
+                          {review.rating.toFixed(1)} / 5
+                        </p>
+                        <p className="mt-2 text-sm leading-relaxed text-ash">{review.comment}</p>
+                      </article>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="flex min-h-32 flex-col justify-center">
+                <h3 className="font-display text-xl">
+                  {reviewCount === 0 ? 'No customer reviews yet' : 'Written reviews are not available yet'}
+                </h3>
+                <p className="mt-2 max-w-prose text-sm leading-relaxed text-ash">
+                  Customer feedback will appear here when it is available.
+                </p>
               </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </Container>
+            )}
+          </div>
+        </section>
+      </Container>
+    </div>
+  );
+}
+
+function ServiceCard({ salonSlug, branchId, service }: { salonSlug: string; branchId: string; service: PublicService }) {
+  return (
+    <article className="h-full overflow-hidden rounded-[1.2rem] border border-[#f0e2d7] bg-[#fffdfa] transition-shadow hover:shadow-[0_10px_24px_rgba(74,49,32,0.1)]">
+      <div className="relative aspect-[1.7] bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8]">
+        <SalonPhoto
+          imageUrl={service.imageUrl}
+          alt={`${service.name} service`}
+          label={service.name}
+        />
+        {service.category && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-[#754a28] shadow-sm">
+            {service.category}
+          </span>
+        )}
+      </div>
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <h5 className="min-w-0 break-words font-display text-xl leading-tight">{service.name}</h5>
+          <p className="shrink-0 text-sm font-semibold text-[#754a28]">
+            {formatPrice(service.price, service.currencyCode)}
+          </p>
+        </div>
+        {service.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ash">{service.description}</p>}
+        <p className="mt-3 text-xs text-ash">{formatDuration(service.durationMinutes)}</p>
+        <Link
+          to={`/salons/${salonSlug}/book?branch=${encodeURIComponent(branchId)}&service=${encodeURIComponent(service.id)}`}
+          className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#211a16] px-4 text-sm font-medium text-white transition-colors hover:bg-[#754a28] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          Book now
+        </Link>
+      </div>
+    </article>
   );
 }

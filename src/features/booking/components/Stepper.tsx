@@ -2,11 +2,19 @@ import { STEPS } from '../bookingReducer';
 import { cn } from '@/lib/cn';
 
 /** Completed steps are buttons so people can go back; later steps are inert. */
-export default function Stepper({ current, onNavigate }: { current: number; onNavigate: (step: number) => void }) {
+export default function Stepper({
+  current,
+  onNavigate,
+  steps = STEPS,
+}: {
+  current: number;
+  onNavigate: (step: number) => void;
+  steps?: readonly string[];
+}) {
   return (
     <nav aria-label="Booking progress">
       <ol className="flex gap-2 md:gap-4">
-        {STEPS.map((label, i) => {
+        {steps.map((label, i) => {
           const done = i < current;
           const active = i === current;
           return (
