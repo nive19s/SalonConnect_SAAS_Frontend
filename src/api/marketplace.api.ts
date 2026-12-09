@@ -1,5 +1,10 @@
 import { request } from './client';
-import type { PageResponse, PublicSalonProfile, PublicSalonSearchResult } from './types';
+import type {
+  PageResponse,
+  PublicBookableStaff,
+  PublicSalonProfile,
+  PublicSalonSearchResult,
+} from './types';
 
 export interface SalonSearchParams {
   query?: string;
@@ -26,4 +31,10 @@ export const marketplaceApi = {
   },
   getSalon: (slug: string, signal?: AbortSignal) =>
     request<PublicSalonProfile>(`/api/v1/public/salons/${encodeURIComponent(slug)}`, { auth: false, signal }),
+  getBookableStaff: (slug: string, branchId: string, serviceId: string, signal?: AbortSignal) =>
+    request<PublicBookableStaff[]>(
+      `/api/v1/public/salons/${encodeURIComponent(slug)}/branches/${encodeURIComponent(branchId)}`
+        + `/services/${encodeURIComponent(serviceId)}/staff`,
+      { auth: false, signal },
+    ),
 };

@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { marketplaceApi } from '@/api/marketplace.api';
-import type { PublicService } from '@/api/types';
-import { stylists } from '@/data/salons';
+import type { PublicBookableStaff, PublicService } from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getSlots } from '@/mocks/marketplaceApi';
@@ -19,6 +18,11 @@ import Stepper from './components/Stepper';
 
 const BOOKING_STEPS = ['Service', 'Staff', 'Date & time', 'Details', 'Payment'];
 const EMPTY_DETAILS: BookingDetails = { name: '', phone: '', email: '', notes: '' };
+const ANY_STAFF: PublicBookableStaff = {
+  id: 'any',
+  displayName: 'Any available staff',
+  title: 'First available',
+};
 type PaymentMethod = 'pay-at-salon' | 'online-preview';
 
 export default function BookingFlow() {
@@ -52,7 +56,16 @@ export default function BookingFlow() {
   const selectedOption = serviceOptions.find(({ branch, service }) => (
     service.id === selectedServiceId && (!selectedBranchId || branch.id === selectedBranchId)
   )) ?? null;
-  const selectedStaff = stylists.find((staff) => staff.id === selectedStaffId) ?? null;
+  const staffQuery = useQuery({
+    queryKey: ['marketplace', 'bookable-staff', salonId, selectedBranchId, selectedServiceId],
+    queryFn: ({ signal }) => marketplaceApi.getBookableStaff(
+      salonId, selectedBranchId, selectedServiceId, signal,
+    ),
+    enabled: step === 1 && !!selectedOption && !!selectedBranchId && !!selectedServiceId,
+  });
+  const selectedStaff = selectedStaffId === ANY_STAFF.id
+    ? staffQuery.data?.length ? ANY_STAFF : null
+    : staffQuery.data?.find((staff) => staff.id === selectedStaffId) ?? null;
   const dateChoices = useMemo(() => nextDays(14), []);
 
   const slotsQuery = useQuery({
@@ -139,7 +152,7 @@ export default function BookingFlow() {
             <SummaryRow label="Salon" value={salon.displayName} />
             <SummaryRow label="Branch" value={selectedOption.branch.name} />
             <SummaryRow label="Service" value={selectedOption.service.name} />
-            <SummaryRow label="Staff" value={selectedStaff.name} />
+            <SummaryRow label="Staff" value={selectedStaff.displayName} />
             <SummaryRow label="Date and time" value={`${formatDay(date)} at ${time} (${selectedOption.branch.timezone})`} />
             <SummaryRow label="Payment preference" value={paymentMethod === 'pay-at-salon' ? 'Pay at the salon' : 'Online payment preview'} />
             <SummaryRow label="Customer" value={details.name} />
@@ -164,7 +177,7 @@ export default function BookingFlow() {
           </h1>
         </header>
         <p className="mt-5 rounded-xl border border-[#e7d8c5] bg-white/70 px-4 py-3 text-sm text-ash" role="status">
-          Booking preview only: staff and availability are sample data. Your appointment will not be submitted and no payment will be processed.
+          Booking preview only: staff are fetched from the salon; availability is sample data. Your appointment will not be submitted and no payment will be processed.
         </p>
 
         <div className="mt-8">
@@ -212,38 +225,59 @@ export default function BookingFlow() {
 
             {step === 1 && selectedOption && (
               <div className="mt-6">
-                <p className="mb-4 text-sm text-ash">
-                  Sample staff for the booking preview. Service-specific staff assignments will be connected later.
-                </p>
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {stylists.map((staff) => {
-                    const selected = staff.id === selectedStaffId;
-                    return (
-                      <li key={staff.id}>
-                        <button
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setSelectedStaffId(staff.id);
-                            setDate(null);
-                            setTime(null);
-                          }}
-                          className={`flex min-h-20 w-full items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                            selected ? 'border-[#b8792b] bg-[#fff6ed]' : 'border-[#e7d8c5] hover:bg-[#fcf8f5]'
-                          }`}
-                        >
-                          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#f3e5d7] font-display text-lg text-[#925a2a]">
-                            {staff.name.trim().charAt(0)}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block font-medium">{staff.name}</span>
-                            <span className="mt-1 block text-sm text-ash">{staff.role}</span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+                {staffQuery.isLoading ? (
+                  <Spinner label="Loading available staff" />
+                ) : staffQuery.isError ? (
+                  <div role="alert" className="rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] p-4 text-sm text-ash">
+                    <p>Available staff could not be loaded.</p>
+                    <button
+                      type="button"
+                      onClick={() => void staffQuery.refetch()}
+                      className="link-underline mt-2 font-medium text-ink"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : staffQuery.data?.length ? (
+                  <>
+                    <p className="mb-4 text-sm text-ash">
+                      Choose a team member assigned to this service, or let us find the first available.
+                    </p>
+                    <ul className="grid gap-3 sm:grid-cols-2">
+                      {[ANY_STAFF, ...staffQuery.data].map((staff) => {
+                        const selected = staff.id === selectedStaffId;
+                        return (
+                          <li key={staff.id}>
+                            <button
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => {
+                                setSelectedStaffId(staff.id);
+                                setDate(null);
+                                setTime(null);
+                              }}
+                              className={`flex min-h-20 w-full items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                selected ? 'border-[#b8792b] bg-[#fff6ed]' : 'border-[#e7d8c5] hover:bg-[#fcf8f5]'
+                              }`}
+                            >
+                              <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#f3e5d7] font-display text-lg text-[#925a2a]">
+                                {staff.displayName.trim().charAt(0)}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block font-medium">{staff.displayName}</span>
+                                <span className="mt-1 block text-sm text-ash">{staff.title?.trim() || 'Salon staff'}</span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                ) : (
+                  <p role="status" className="rounded-xl bg-[#fcf8f5] p-4 text-sm text-ash">
+                    No active team members are assigned to this service at this branch.
+                  </p>
+                )}
               </div>
             )}
 
@@ -388,7 +422,7 @@ export default function BookingFlow() {
             branchName={selectedOption?.branch.name}
             branchTimezone={selectedOption?.branch.timezone}
             service={selectedOption?.service}
-            staffName={selectedStaff?.name}
+            staffName={selectedStaff?.displayName}
             date={date}
             time={time}
             paymentMethod={paymentMethod}

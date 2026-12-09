@@ -163,6 +163,12 @@ export interface PublicService {
   currencyCode: string;
 }
 
+export interface PublicBookableStaff {
+  id: string;
+  displayName: string;
+  title: string | null;
+}
+
 export interface PublicSalonReview {
   id: string;
   customerName: string;
