@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { platformApi } from '@/api/platform.api';
+import { bookingsApi } from '@/api/bookings.api';
 import { userMessage } from '@/api/errors';
 import type { SalonBusiness, SalonBusinessStatus } from '@/api/types';
 import Button from '@/components/ui/Button';
@@ -59,14 +60,24 @@ export function PlatformSalons() {
     queryFn: () => platformApi.listSalons(status, page, 20),
   });
   const review = useMutation({
-    mutationFn: ({ salonId, action, reason }: { salonId: string; action: ReviewAction; reason: string }) =>
-      decide(salonId, action, reason),
+    mutationFn: async ({ salonId, action, reason }: { salonId: string; action: ReviewAction; reason: string }) => {
+      if (action === 'suspend') {
+        const from = new Date();
+        const to = new Date();
+        to.setDate(to.getDate() + 90);
+        const affected = await bookingsApi.affected(salonId, { from: from.toISOString(), to: to.toISOString() });
+        if (affected.length > 0) {
+          throw new Error(`This salon has ${affected.length} upcoming booking(s) in the next 90 days. Reschedule/cancel them before suspending.`);
+        }
+      }
+      return decide(salonId, action, reason);
+    },
     onSuccess: async (_salon, variables) => {
       setReasons((values) => ({ ...values, [variables.salonId]: '' }));
       setError(null);
       await queryClient.invalidateQueries({ queryKey: ['platform-salons'] });
     },
-    onError: (reason) => setError(userMessage(reason, 'We could not update this salon’s review status.')),
+    onError: (reason) => setError(reason instanceof Error ? reason.message : userMessage(reason, 'We could not update this salon review status.')),
   });
 
   const actionsFor = (salon: SalonBusiness): ReviewAction[] => {

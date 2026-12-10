@@ -9,6 +9,9 @@ Reviewed against the current backend API inventory.
 - Service categories and services, including activation/deactivation.
 - Branch service offerings and pricing in the salon's default currency.
 - Public search by salon/area, city, or service; published salon profiles and branch service menus.
+- Public availability endpoint and customer booking creation (Pay at salon) with idempotency/conflict handling.
+- Customer booking history/detail/cancel (`/api/v1/me/bookings`).
+- Salon booking management APIs/UI (list/detail by salon, status actions, reschedule) and staff assigned-bookings view.
 - Branch publication controls for salon managers; only approved salons and active published branches are public.
 - Salon member listing, invitations, invitation cancellation, membership revocation, and invitation acceptance.
 - Platform salon review queue and approve, request-changes, reject, suspend, and reinstate actions.
@@ -17,17 +20,14 @@ Invitation email is not delivered by the backend. The salon admin must copy and 
 
 ## Remaining work, in priority order
 
-1. **Manager stylist assignment:** expose the existing branch-specific staff/service eligibility APIs in the salon management UI. The backend supports effective dates; a separate staff profile model remains future work.
-2. **Availability:** branch hours/exceptions and staff shifts, breaks, leave and unavailable periods, followed by timezone-aware slot search that respects eligible stylists and service duration/buffers.
-3. **Booking and appointments:** customer booking creation and history, stylist/manager appointment views, cancellation/rescheduling, lifecycle actions, idempotency and database-backed overlap protection.
-4. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
-5. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.
-6. **Platform operations:** customer administration, dashboards, reports and policy controls.
-7. **Communications and auth hardening:** delivery tracking and real notification adapters, plus rate limiting and account recovery.
+1. **Booking operations polish:** affected-booking warnings before schedule/time-off/suspension changes, richer calendar UX (drag/drop), staff-side status actions, and admin walk-in booking creation.
+2. **Manager stylist assignment:** expose existing branch-specific staff/service eligibility APIs in the salon management UI where still missing.
+3. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
+4. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.
+5. **Platform operations:** customer administration, dashboards, reports and policy controls.
+6. **Communications and auth hardening:** delivery tracking and real notification adapters, plus rate limiting and account recovery.
 
-Real email/phone verification and provider-backed communication are intentionally deferred; invitation links continue to be shared manually. Do not treat verification as a blocker for the scheduling and booking milestones.
-
-Public salon search, profiles, branch menus, and prices use the backend. Booking and appointment features still use mock data. Calendar, scheduling, booking management, customer administration, and reporting remain placeholders.
+Real email/phone verification and provider-backed communication are intentionally deferred; invitation links continue to be shared manually.
 
 ## Partial frontend capabilities
 
@@ -35,4 +35,4 @@ Public salon search, profiles, branch menus, and prices use the backend. Booking
 - Branch management lists, creates, and publishes/unpublishes branches; update and delete actions have no listed API.
 - Team invitations can be accepted only by a signed-in user whose email matches the invitation.
 - Platform review requires the startup-provisioned `PLATFORM_ADMIN`; there is no API for creating the first platform admin.
-- Staff-service eligibility APIs are available, but the frontend has no management UI/API client for them yet.
+- Reschedule UI supports same-branch/same-service time changes (MVP); cross-service/branch reschedule needs a dedicated flow.

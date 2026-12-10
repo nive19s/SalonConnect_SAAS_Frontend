@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { branchScheduleApi } from '@/api/branch-schedule.api';
+import { bookingsApi } from '@/api/bookings.api';
 import { salonApi } from '@/api/salon.api';
 import { staffScheduleApi } from '@/api/staff-schedule.api';
 import type {
@@ -460,7 +461,7 @@ export default function SchedulePage() {
     },
   });
 
-  const handleSaveBranchSchedule = (
+  const handleSaveBranchSchedule = async (
     event: React.FormEvent<HTMLFormElement>,
     openingHours: WorkingTimeRange[],
     slotIntervalMinutes: number,
@@ -471,6 +472,20 @@ export default function SchedulePage() {
     const validation = validateWeeklyRanges(openingHours, 'opening');
     if (validation) {
       setError(validation);
+      return;
+    }
+    // Phase 1 safety check: changing opening hours can invalidate upcoming bookings.
+    try {
+      const from = new Date();
+      const to = new Date();
+      to.setDate(to.getDate() + 30);
+      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString() });
+      if (affected.length > 0) {
+        setError(`This branch has ${affected.length} upcoming booking(s) in the next 30 days. Review/reschedule affected bookings before changing opening hours.`);
+        return;
+      }
+    } catch (reason) {
+      setError(userMessage(reason, 'Could not check affected bookings. Please try again.'));
       return;
     }
     saveBranchSchedule.mutate({
@@ -502,7 +517,7 @@ export default function SchedulePage() {
     });
   };
 
-  const handleSaveSpecialDay = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveSpecialDay = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -526,6 +541,20 @@ export default function SchedulePage() {
           return;
         }
       }
+    }
+    // Phase 1 safety check: warn if existing bookings are affected by this day change.
+    try {
+      const from = new Date(`${specialDate}T00:00:00`);
+      const to = new Date(`${specialDate}T23:59:59`);
+      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString() });
+      if (affected.length > 0) {
+        setError(`This change affects ${affected.length} existing booking(s) on that day. Reschedule/cancel them first, then apply the special day.`);
+        return;
+      }
+    } catch (reason) {
+      // If the check fails, do not silently apply a risky schedule change.
+      setError(userMessage(reason, 'Could not check affected bookings. Please try again.'));
+      return;
     }
     saveSpecialDayMutation.mutate({
       date: specialDate,
