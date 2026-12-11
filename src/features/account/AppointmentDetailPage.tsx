@@ -9,6 +9,7 @@ import { formatBookingDate, formatDuration, formatPrice, formatSlotTime } from '
 import Button from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
 
 function statusLabel(status: BookingStatus): string {
   switch (status) {
@@ -29,6 +30,9 @@ export default function AppointmentDetailPage() {
   const { bookingId = '' } = useParams();
   const queryClient = useQueryClient();
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [rescheduleStartsAt, setRescheduleStartsAt] = useState<string | null>(null);
 
   const { data: a, isLoading, isError } = useQuery({
     queryKey: ['my-booking', bookingId],
@@ -49,6 +53,24 @@ export default function AppointmentDetailPage() {
     onError: (reason) => setCancelError(userMessage(reason, 'We could not cancel this appointment.')),
   });
 
+  const reschedule = useMutation({
+    mutationFn: () => bookingsApi.rescheduleMine(bookingId, {
+      staffUserId: undefined,
+      startsAt: rescheduleStartsAt!,
+    }),
+    onSuccess: async () => {
+      setRescheduleError(null);
+      setShowReschedule(false);
+      setRescheduleStartsAt(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-booking', bookingId] }),
+        queryClient.invalidateQueries({ queryKey: ['my-bookings'] }),
+        queryClient.invalidateQueries({ queryKey: ['marketplace', 'availability'] }),
+      ]);
+    },
+    onError: (reason) => setRescheduleError(userMessage(reason, 'We could not reschedule this appointment.')),
+  });
+
   if (isLoading) return <Spinner label="Loading appointment" />;
   if (isError || !a) {
     return (
@@ -62,6 +84,8 @@ export default function AppointmentDetailPage() {
   const dateLabel = formatBookingDate(a.startsAt, a.branchTimezone);
   const timeLabel = formatSlotTime(a.startsAt, a.branchTimezone);
   const canCancel = (a.status === 'CONFIRMED' || a.status === 'PENDING')
+    && Temporal.Instant.compare(Temporal.Instant.from(a.startsAt), Temporal.Now.instant()) > 0;
+  const canReschedule = (a.status === 'CONFIRMED' || a.status === 'PENDING')
     && Temporal.Instant.compare(Temporal.Instant.from(a.startsAt), Temporal.Now.instant()) > 0;
 
   const rows: [string, string][] = [
@@ -106,7 +130,45 @@ export default function AppointmentDetailPage() {
             {cancel.isPending ? 'Cancelling…' : 'Cancel appointment'}
           </Button>
         )}
+        {canReschedule && (
+          <Button
+            variant="outline"
+            disabled={reschedule.isPending || showReschedule}
+            onClick={() => setShowReschedule(true)}
+          >
+            {reschedule.isPending ? 'Rescheduling…' : 'Reschedule appointment'}
+          </Button>
+        )}
       </div>
+
+      {showReschedule && (
+        <section className="border-t border-line pt-6 space-y-4" aria-labelledby="reschedule-heading">
+          <h3 id="reschedule-heading" className="font-display text-2xl">Reschedule appointment</h3>
+          {rescheduleError && <Notice>{rescheduleError}</Notice>}
+          <p className="text-sm text-ash">Keep the same salon, branch and service. Pick a new available time slot.</p>
+          <AvailabilitySlotPicker
+            salonSlug={a.salonSlug}
+            branchId={a.branchId}
+            serviceId={a.serviceId}
+            staffUserId={a.staffUserId || undefined}
+            value={rescheduleStartsAt ?? a.startsAt}
+            onChange={setRescheduleStartsAt}
+            disabled={reschedule.isPending}
+            label="Choose new date & time"
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button variant="outline" onClick={() => setShowReschedule(false)}>Cancel</Button>
+            <Button
+              disabled={reschedule.isPending || !rescheduleStartsAt}
+              onClick={() => {
+                if (window.confirm('Reschedule this appointment to the selected time?')) reschedule.mutate();
+              }}
+            >
+              {reschedule.isPending ? 'Rescheduling…' : 'Confirm reschedule'}
+            </Button>
+          </div>
+        </section>
+      )}
 
       {a.history.length > 0 && (
         <section aria-labelledby="status-history-heading" className="space-y-3 pt-4">

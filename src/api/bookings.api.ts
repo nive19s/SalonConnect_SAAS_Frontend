@@ -34,6 +34,10 @@ export const bookingsApi = {
       method: 'POST',
       body: reason ? { reason } : {},
     }),
+  rescheduleMine: (bookingId: string, body: { staffUserId?: string | null; startsAt: string }) =>
+    request<BookingRecord>(`/api/v1/me/bookings/${encodeURIComponent(bookingId)}/reschedule`, {
+      method: 'POST', body, idempotencyKey: crypto.randomUUID(),
+    }),
   listForSalon: (salonId: string, filters: SalonBookingFilters = {}) =>
     request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings${qs(filters)}`),
   getForSalon: (salonId: string, bookingId: string) =>

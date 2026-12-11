@@ -1,8 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingsApi } from '@/api/bookings.api';
+import { catalogueApi } from '@/api/catalogue.api';
+import { membersApi } from '@/api/members.api';
+import { salonApi } from '@/api/salon.api';
 import { userMessage } from '@/api/errors';
-import type { BookingRecord, BookingStatus } from '@/api/types';
+import type { BookingRecord, BookingStatus, Branch, BranchOffering, SalonMember, StaffServiceEligibility } from '@/api/types';
+import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
 import { useActiveSalon } from './ActiveSalon';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextField } from '@/components/ui/Form';
@@ -23,15 +27,9 @@ function can(action: string, status: BookingStatus) {
   } as Record<string, boolean>)[action];
 }
 
-function toLocalDateTimeValue(iso: string) {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 function BookingRow({ booking, onAction, onReschedule }: { booking: BookingRecord; onAction: (b: BookingRecord, action: any) => void; onReschedule: (b: BookingRecord, startsAtLocal: string) => void }) {
   const [editing, setEditing] = useState(false);
-  const [when, setWhen] = useState(toLocalDateTimeValue(booking.startsAt));
+  const [when, setWhen] = useState(booking.startsAt);
   return (
     <li className="border border-line bg-paper p-4 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -59,11 +57,20 @@ function BookingRow({ booking, onAction, onReschedule }: { booking: BookingRecor
       </div>
       {editing && (
         <div className="border-t border-line pt-3 flex flex-wrap items-end gap-3">
-          <div className="min-w-64">
-            <TextField label="New date & time (local)" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <div className="min-w-[260px]">
+            <AvailabilitySlotPicker
+              salonSlug={booking.salonSlug}
+              branchId={booking.branchId}
+              serviceId={booking.serviceId}
+              staffUserId={booking.staffUserId ?? undefined}
+              value={when}
+              onChange={(startsAt) => setWhen(startsAt)}
+              disabled={false}
+              label="New date & time"
+            />
           </div>
           <Button className="px-3 py-2 text-sm" onClick={() => onReschedule(booking, when)}>Save new time</Button>
-          <p className="text-xs text-ash">Availability is rechecked; conflicts return 409. (Cross-branch/service reschedule supported by API; this UI keeps the same service/branch for now.)</p>
+          <p className="text-xs text-ash">Availability is rechecked; conflicts return 409. Same branch & service kept; staff may change.</p>
         </div>
       )}
     </li>
@@ -125,16 +132,52 @@ export const CalendarPage = () => {
 };
 
 export const AppointmentsAdminPage = () => {
-  const { membership } = useActiveSalon();
+  const { membership, salon } = useActiveSalon();
   const salonId = membership.salonBusinessId;
+  const salonSlug = salon?.slug ?? '';
   const qc = useQueryClient();
   const [status, setStatus] = useState<BookingStatus | ''>('');
   const [error, setError] = useState<string | null>(null);
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [walkIn, setWalkIn] = useState({ branchId: '', serviceId: '', staffUserId: '', startsAt: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' });
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [services, setServices] = useState<BranchOffering[]>([]);
+  const [staff, setStaff] = useState<SalonMember[]>([]);
+  const [serviceEligibilities, setServiceEligibilities] = useState<StaffServiceEligibility[]>([]);
+
+  useEffect(() => {
+    salonApi.listBranches(salonId).then(setBranches).catch(() => setBranches([]));
+  }, [salonId]);
+
+  useEffect(() => {
+    if (!walkIn.branchId) { setServices([]); setServiceEligibilities([]); return; }
+    catalogueApi.listBranchOfferings(salonId, walkIn.branchId)
+      .then((offerings) => setServices(offerings.filter((o) => o.offered)))
+      .catch(() => setServices([]));
+    catalogueApi.listStaffServiceEligibilities(salonId, walkIn.branchId)
+      .then(setServiceEligibilities)
+      .catch(() => setServiceEligibilities([]));
+  }, [salonId, walkIn.branchId]);
+
+  useEffect(() => {
+    if (!walkIn.branchId) { setStaff([]); return; }
+    membersApi.listMembers(salonId)
+      .then((members) => {
+        const eligible = members.filter((m) => m.status === 'ACTIVE' && m.role === 'STAFF' && m.branchIds.includes(walkIn.branchId));
+        if (!walkIn.serviceId) {
+          setStaff(eligible);
+          return;
+        }
+        const assignedStaffIds = new Set(serviceEligibilities
+          .filter((e) => e.serviceId === walkIn.serviceId && e.active)
+          .map((e) => e.staffUserId));
+        setStaff(eligible.filter((m) => assignedStaffIds.has(m.userId ?? '')));
+      })
+      .catch(() => setStaff([]));
+  }, [salonId, walkIn.branchId, walkIn.serviceId, serviceEligibilities]);
   const query = useQuery({ queryKey: ['salon-bookings', salonId, status], queryFn: () => bookingsApi.listForSalon(salonId, { ...(status ? { status } : {}), size: 50 }) });
   const create = useMutation({
-    mutationFn: () => bookingsApi.createForSalon(salonId, { branchId: walkIn.branchId, serviceId: walkIn.serviceId, staffUserId: walkIn.staffUserId || null, startsAt: new Date(walkIn.startsAt).toISOString(), paymentMethod: 'PAY_AT_SALON', customerName: walkIn.customerName, customerPhone: walkIn.customerPhone, customerEmail: walkIn.customerEmail || null, notes: walkIn.notes || null }),
+    mutationFn: () => bookingsApi.createForSalon(salonId, { branchId: walkIn.branchId, serviceId: walkIn.serviceId, staffUserId: walkIn.staffUserId || null, startsAt: walkIn.startsAt, paymentMethod: 'PAY_AT_SALON', customerName: walkIn.customerName, customerPhone: walkIn.customerPhone, customerEmail: walkIn.customerEmail || null, notes: walkIn.notes || null }),
     onSuccess: async () => { setError(null); setShowWalkIn(false); setWalkIn({ branchId: '', serviceId: '', staffUserId: '', startsAt: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' }); await qc.invalidateQueries({ queryKey: ['salon-bookings', salonId] }); },
     onError: (e) => setError(userMessage(e, 'Could not create walk-in booking.')),
   });
@@ -150,7 +193,7 @@ export const AppointmentsAdminPage = () => {
         branchId: booking.branchId,
         serviceId: booking.serviceId,
         staffUserId: booking.staffUserId,
-        startsAt: new Date(startsAtLocal).toISOString(),
+        startsAt: startsAtLocal,
       }),
     onSuccess: async () => { setError(null); await qc.invalidateQueries({ queryKey: ['salon-bookings', salonId] }); },
     onError: (e) => setError(userMessage(e, 'Could not reschedule this booking.'))
@@ -178,10 +221,30 @@ export const AppointmentsAdminPage = () => {
         <div className="card space-y-3 p-4">
           <p className="font-medium">Walk-in / phone booking (Pay at salon)</p>
           <div className="grid gap-3 md:grid-cols-2">
-            <TextField label="Branch ID" value={walkIn.branchId} onChange={e=>setWalkIn(v=>({...v,branchId:e.target.value}))} />
-            <TextField label="Service ID" value={walkIn.serviceId} onChange={e=>setWalkIn(v=>({...v,serviceId:e.target.value}))} />
-            <TextField label="Staff user ID (optional)" value={walkIn.staffUserId} onChange={e=>setWalkIn(v=>({...v,staffUserId:e.target.value}))} />
-            <TextField label="Starts at (local)" type="datetime-local" value={walkIn.startsAt} onChange={e=>setWalkIn(v=>({...v,startsAt:e.target.value}))} />
+            <SelectField label="Branch" value={walkIn.branchId} onChange={(e) => setWalkIn(v => ({ ...v, branchId: e.target.value, serviceId: '', staffUserId: '', startsAt: '' }))}>
+              <option value="">Select a branch</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </SelectField>
+            <SelectField label="Service" value={walkIn.serviceId} disabled={!walkIn.branchId} onChange={(e) => setWalkIn(v => ({ ...v, serviceId: e.target.value, staffUserId: '', startsAt: '' }))}>
+              <option value="">Select a service</option>
+              {services.map((s) => <option key={s.serviceId} value={s.serviceId}>{s.name} ({s.durationMinutes} min)</option>)}
+            </SelectField>
+            <SelectField label="Staff (optional)" value={walkIn.staffUserId} disabled={!walkIn.branchId} onChange={(e) => setWalkIn(v => ({ ...v, staffUserId: e.target.value, startsAt: '' }))}>
+              <option value="">Any available staff</option>
+              {staff.map((s) => <option key={s.userId} value={s.userId}>{s.fullName ?? s.email} ({s.staffTitle ?? s.role})</option>)}
+            </SelectField>
+            <div>
+              <AvailabilitySlotPicker
+                salonSlug={salonSlug}
+                branchId={walkIn.branchId}
+                serviceId={walkIn.serviceId}
+                staffUserId={walkIn.staffUserId || undefined}
+                value={walkIn.startsAt || null}
+                onChange={(startsAt) => setWalkIn(v => ({ ...v, startsAt }))}
+                disabled={!walkIn.branchId || !walkIn.serviceId}
+                label="Date & time"
+              />
+            </div>
             <TextField label="Customer name" value={walkIn.customerName} onChange={e=>setWalkIn(v=>({...v,customerName:e.target.value}))} />
             <TextField label="Customer phone" value={walkIn.customerPhone} onChange={e=>setWalkIn(v=>({...v,customerPhone:e.target.value}))} />
             <TextField label="Customer email (optional)" value={walkIn.customerEmail} onChange={e=>setWalkIn(v=>({...v,customerEmail:e.target.value}))} />
@@ -190,7 +253,7 @@ export const AppointmentsAdminPage = () => {
           <Button disabled={create.isPending || !walkIn.branchId || !walkIn.serviceId || !walkIn.startsAt || !walkIn.customerName || !walkIn.customerPhone} onClick={() => create.mutate()}>
             {create.isPending ? 'Creating...' : 'Create booking'}
           </Button>
-          <p className="text-xs text-ash">IDs can be copied from existing appointments/services setup. Availability/overlaps are enforced (409 on conflict).</p>
+          <p className="text-xs text-ash">Pick a branch, service and time slot. Staff is optional (auto-assigned if available). Availability/overlaps are enforced (409 on conflict).</p>
         </div>
       )}
       {query.isLoading && <Spinner label="Loading appointments" />}
