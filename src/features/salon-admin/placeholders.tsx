@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingsApi } from '@/api/bookings.api';
-import { newIdempotencyKey } from '@/api/client';
 import { userMessage } from '@/api/errors';
 import type { BookingRecord, BookingStatus } from '@/api/types';
 import { useActiveSalon } from './ActiveSalon';
@@ -64,7 +63,7 @@ function BookingRow({ booking, onAction, onReschedule }: { booking: BookingRecor
             <TextField label="New date & time (local)" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           </div>
           <Button className="px-3 py-2 text-sm" onClick={() => onReschedule(booking, when)}>Save new time</Button>
-          <p className="text-xs text-ash">Same branch/service/staff. Availability is rechecked; conflicts return 409.</p>
+          <p className="text-xs text-ash">Availability is rechecked; conflicts return 409. (Cross-branch/service reschedule supported by API; this UI keeps the same service/branch for now.)</p>
         </div>
       )}
     </li>
@@ -77,10 +76,10 @@ export const CalendarPage = () => {
   const today = new Date().toISOString().slice(0,10);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
-  const query = useQuery({ queryKey: ['salon-bookings', salonId, from, to], queryFn: () => bookingsApi.listForSalon(salonId, { from, to }) });
+  const query = useQuery({ queryKey: ['salon-bookings', salonId, from, to], queryFn: () => bookingsApi.listForSalon(salonId, { from, to, size: 200 }) });
   const byStaff = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
-    for (const b of query.data ?? []) {
+    for (const b of query.data?.items ?? []) {
       const k = b.staffName || 'Unassigned';
       map.set(k, [...(map.get(k) ?? []), b].sort((a,b)=>a.startsAt.localeCompare(b.startsAt)));
     }
@@ -102,21 +101,24 @@ export const CalendarPage = () => {
       {query.isLoading && <Spinner label="Loading calendar" />}
       {query.isError && <Notice>{userMessage(query.error, 'Could not load bookings.')}</Notice>}
       {!query.isLoading && byStaff.length === 0 && <Notice tone="info">No bookings in this date range.</Notice>}
-      <div className="grid gap-6 md:grid-cols-2">
-        {byStaff.map(([staff, items]) => (
-          <section key={staff} className="border border-line bg-paper p-4">
-            <h2 className="font-display text-2xl">{staff}</h2>
-            <ul className="mt-4 space-y-3">
-              {items.map(b => (
-                <li key={b.id} className="border-t border-line pt-3 text-sm">
-                  <div className="flex justify-between gap-3"><span className="font-medium">{formatSlotTime(b.startsAt, b.branchTimezone)}</span><span className="text-ash">{b.status}</span></div>
-                  <p>{b.serviceName} ? {b.customerName}</p>
-                  <p className="text-ash">{b.reference}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+      <div className="overflow-x-auto">
+        <div className="grid min-w-[720px] gap-4" style={{ gridTemplateColumns: `repeat(${Math.max(byStaff.length, 1)}, minmax(180px, 1fr))` }}>
+          {(byStaff.length ? byStaff : [['No staff', []] as [string, BookingRecord[]]]).map(([staff, items]) => (
+            <section key={staff} className="border border-line bg-paper p-4">
+              <h2 className="font-display text-2xl">{staff}</h2>
+              <ul className="mt-4 space-y-2">
+                {items.map(b => (
+                  <li key={b.id} className="rounded border border-line/70 p-2 text-sm">
+                    <div className="flex justify-between gap-2"><span className="font-medium">{formatSlotTime(b.startsAt, b.branchTimezone)}</span><span className="text-xs text-ash">{b.status}</span></div>
+                    <p className="truncate">{b.serviceName}</p>
+                    <p className="truncate text-ash">{b.customerName}</p>
+                  </li>
+                ))}
+                {items.length === 0 && <li className="text-sm text-ash">No bookings</li>}
+              </ul>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -128,10 +130,17 @@ export const AppointmentsAdminPage = () => {
   const qc = useQueryClient();
   const [status, setStatus] = useState<BookingStatus | ''>('');
   const [error, setError] = useState<string | null>(null);
-  const query = useQuery({ queryKey: ['salon-bookings', salonId, status], queryFn: () => bookingsApi.listForSalon(salonId, status ? { status } : {}) });
+  const [showWalkIn, setShowWalkIn] = useState(false);
+  const [walkIn, setWalkIn] = useState({ branchId: '', serviceId: '', staffUserId: '', startsAt: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' });
+  const query = useQuery({ queryKey: ['salon-bookings', salonId, status], queryFn: () => bookingsApi.listForSalon(salonId, { ...(status ? { status } : {}), size: 50 }) });
+  const create = useMutation({
+    mutationFn: () => bookingsApi.createForSalon(salonId, { branchId: walkIn.branchId, serviceId: walkIn.serviceId, staffUserId: walkIn.staffUserId || null, startsAt: new Date(walkIn.startsAt).toISOString(), paymentMethod: 'PAY_AT_SALON', customerName: walkIn.customerName, customerPhone: walkIn.customerPhone, customerEmail: walkIn.customerEmail || null, notes: walkIn.notes || null }),
+    onSuccess: async () => { setError(null); setShowWalkIn(false); setWalkIn({ branchId: '', serviceId: '', staffUserId: '', startsAt: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' }); await qc.invalidateQueries({ queryKey: ['salon-bookings', salonId] }); },
+    onError: (e) => setError(userMessage(e, 'Could not create walk-in booking.')),
+  });
   const action = useMutation({
     mutationFn: ({ booking, act }: { booking: BookingRecord; act: 'check-in'|'start'|'complete'|'no-show'|'reject'|'cancel' }) =>
-      bookingsApi.salonAction(salonId, booking.id, act, undefined, newIdempotencyKey()),
+      bookingsApi.action(salonId, booking.id, act),
     onSuccess: async () => { setError(null); await qc.invalidateQueries({ queryKey: ['salon-bookings', salonId] }); },
     onError: (e) => setError(userMessage(e, 'Could not update this booking.')),
   });
@@ -142,9 +151,9 @@ export const AppointmentsAdminPage = () => {
         serviceId: booking.serviceId,
         staffUserId: booking.staffUserId,
         startsAt: new Date(startsAtLocal).toISOString(),
-      }, newIdempotencyKey()),
+      }),
     onSuccess: async () => { setError(null); await qc.invalidateQueries({ queryKey: ['salon-bookings', salonId] }); },
-    onError: (e) => setError(userMessage(e, 'Could not reschedule this booking.')),
+    onError: (e) => setError(userMessage(e, 'Could not reschedule this booking.'))
   });
   return (
     <div className="max-w-5xl space-y-6">
@@ -154,18 +163,40 @@ export const AppointmentsAdminPage = () => {
           <h1 className="font-display text-4xl">Appointments</h1>
           <p className="mt-2 text-ash">Manage booking status and reschedule. Availability is rechecked and conflicts return 409.</p>
         </div>
-        <div className="w-52">
-          <SelectField label="Status" value={status} onChange={e => setStatus(e.target.value as any)}>
-            <option value="">All statuses</option>
-            {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-          </SelectField>
+        <div className="flex items-end gap-2">
+          <div className="w-52">
+            <SelectField label="Status" value={status} onChange={e => setStatus(e.target.value as any)}>
+              <option value="">All statuses</option>
+              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            </SelectField>
+          </div>
+          <Button variant="outline" onClick={() => setShowWalkIn(v => !v)}>{showWalkIn ? 'Close walk-in' : 'New walk-in'}</Button>
         </div>
       </header>
       {error && <Notice>{error}</Notice>}
+      {showWalkIn && (
+        <div className="card space-y-3 p-4">
+          <p className="font-medium">Walk-in / phone booking (Pay at salon)</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <TextField label="Branch ID" value={walkIn.branchId} onChange={e=>setWalkIn(v=>({...v,branchId:e.target.value}))} />
+            <TextField label="Service ID" value={walkIn.serviceId} onChange={e=>setWalkIn(v=>({...v,serviceId:e.target.value}))} />
+            <TextField label="Staff user ID (optional)" value={walkIn.staffUserId} onChange={e=>setWalkIn(v=>({...v,staffUserId:e.target.value}))} />
+            <TextField label="Starts at (local)" type="datetime-local" value={walkIn.startsAt} onChange={e=>setWalkIn(v=>({...v,startsAt:e.target.value}))} />
+            <TextField label="Customer name" value={walkIn.customerName} onChange={e=>setWalkIn(v=>({...v,customerName:e.target.value}))} />
+            <TextField label="Customer phone" value={walkIn.customerPhone} onChange={e=>setWalkIn(v=>({...v,customerPhone:e.target.value}))} />
+            <TextField label="Customer email (optional)" value={walkIn.customerEmail} onChange={e=>setWalkIn(v=>({...v,customerEmail:e.target.value}))} />
+            <TextField label="Notes (optional)" value={walkIn.notes} onChange={e=>setWalkIn(v=>({...v,notes:e.target.value}))} />
+          </div>
+          <Button disabled={create.isPending || !walkIn.branchId || !walkIn.serviceId || !walkIn.startsAt || !walkIn.customerName || !walkIn.customerPhone} onClick={() => create.mutate()}>
+            {create.isPending ? 'Creating...' : 'Create booking'}
+          </Button>
+          <p className="text-xs text-ash">IDs can be copied from existing appointments/services setup. Availability/overlaps are enforced (409 on conflict).</p>
+        </div>
+      )}
       {query.isLoading && <Spinner label="Loading appointments" />}
       {query.isError && <Notice>{userMessage(query.error, 'Could not load appointments.')}</Notice>}
       <ul className="space-y-4">
-        {(query.data ?? []).map((booking) => (
+        {(query.data?.items ?? []).map((booking) => (
           <BookingRow
             key={booking.id}
             booking={booking}
@@ -174,7 +205,9 @@ export const AppointmentsAdminPage = () => {
           />
         ))}
       </ul>
-      {!query.isLoading && (query.data?.length ?? 0) === 0 && <Notice tone="info">No appointments found.</Notice>}
+      {!query.isLoading && (query.data?.items?.length ?? 0) === 0 && <Notice tone="info">No appointments found.</Notice>}
     </div>
   );
 };
+
+

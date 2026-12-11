@@ -65,9 +65,10 @@ export function PlatformSalons() {
         const from = new Date();
         const to = new Date();
         to.setDate(to.getDate() + 90);
-        const affected = await bookingsApi.affected(salonId, { from: from.toISOString(), to: to.toISOString() });
-        if (affected.length > 0) {
-          throw new Error(`This salon has ${affected.length} upcoming booking(s) in the next 90 days. Reschedule/cancel them before suspending.`);
+        const affected = await bookingsApi.affected(salonId, { from: from.toISOString(), to: to.toISOString(), size: 10 });
+        if (affected.totalItems > 0) {
+          const names = affected.items.map((b) => `${b.reference} (${b.customerName}, ${b.branchName})`).join('; ');
+          throw new Error(`This salon has ${affected.totalItems} upcoming booking(s) in the next 90 days. Reschedule/cancel them before suspending. Examples: ${names}`);
         }
       }
       return decide(salonId, action, reason);
@@ -171,3 +172,4 @@ export const PlatformCustomers = () => (
 export const PlatformReports = () => (
   <ComingSoon title="Reports" description="Platform-wide numbers." needs="the reports module" planned={['Bookings and revenue', 'Salon sign-ups and approvals']} />
 );
+

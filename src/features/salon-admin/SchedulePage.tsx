@@ -479,9 +479,11 @@ export default function SchedulePage() {
       const from = new Date();
       const to = new Date();
       to.setDate(to.getDate() + 30);
-      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString() });
-      if (affected.length > 0) {
-        setError(`This branch has ${affected.length} upcoming booking(s) in the next 30 days. Review/reschedule affected bookings before changing opening hours.`);
+      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString(), size: 10 });
+      const count = affected.totalItems;
+      if (count > 0) {
+        const names = affected.items.map((b) => `${b.reference} (${b.customerName}, ${new Date(b.startsAt).toLocaleString()})`).join('; ');
+        setError(`This branch has ${count} upcoming booking(s) in the next 30 days. Reschedule/cancel them before changing opening hours. Examples: ${names}`);
         return;
       }
     } catch (reason) {
@@ -546,9 +548,11 @@ export default function SchedulePage() {
     try {
       const from = new Date(`${specialDate}T00:00:00`);
       const to = new Date(`${specialDate}T23:59:59`);
-      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString() });
-      if (affected.length > 0) {
-        setError(`This change affects ${affected.length} existing booking(s) on that day. Reschedule/cancel them first, then apply the special day.`);
+      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString(), size: 10 });
+      const count = affected.totalItems;
+      if (count > 0) {
+        const names = affected.items.map((b) => `${b.reference} (${b.customerName})`).join('; ');
+        setError(`This change affects ${count} existing booking(s) on that day. Reschedule/cancel them first. Examples: ${names}`);
         return;
       }
     } catch (reason) {
@@ -1024,3 +1028,4 @@ export default function SchedulePage() {
     </div>
   );
 }
+

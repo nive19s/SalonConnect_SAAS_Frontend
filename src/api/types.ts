@@ -441,3 +441,16 @@ export interface PlatformSalonPage {
   totalItems: number;
   totalPages: number;
 }
+
+
+export interface CreateSalonBookingRequest {
+  branchId: string;
+  serviceId: string;
+  staffUserId?: string | null;
+  startsAt: string;
+  paymentMethod: BookingPaymentMethod;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string | null;
+  notes?: string | null;
+}

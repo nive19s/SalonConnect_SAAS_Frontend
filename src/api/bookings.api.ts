@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { BookingRecord, BookingStatus, CreateBookingRequest } from './types';
+import type { BookingRecord, BookingStatus, CreateBookingRequest, CreateSalonBookingRequest, PageResponse } from './types';
 
 export interface SalonBookingFilters {
   branchId?: string;
@@ -7,6 +7,8 @@ export interface SalonBookingFilters {
   status?: BookingStatus;
   from?: string;
   to?: string;
+  page?: number;
+  size?: number;
 }
 
 function qs(filters: SalonBookingFilters = {}) {
@@ -16,6 +18,8 @@ function qs(filters: SalonBookingFilters = {}) {
   if (filters.status) s.set('status', filters.status);
   if (filters.from) s.set('from', filters.from);
   if (filters.to) s.set('to', filters.to);
+  if (filters.page !== undefined) s.set('page', String(filters.page));
+  if (filters.size !== undefined) s.set('size', String(filters.size));
   const v = s.toString();
   return v ? `?${v}` : '';
 }
@@ -30,38 +34,42 @@ export const bookingsApi = {
       method: 'POST',
       body: reason ? { reason } : {},
     }),
-
-  listForSalon: (salonBusinessId: string, filters: SalonBookingFilters = {}) =>
-    request<BookingRecord[]>(`/api/v1/salon-businesses/${encodeURIComponent(salonBusinessId)}/bookings${qs(filters)}`),
-  getForSalon: (salonBusinessId: string, bookingId: string) =>
-    request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonBusinessId)}/bookings/${encodeURIComponent(bookingId)}`),
-  salonAction: (
-    salonBusinessId: string,
-    bookingId: string,
-    action: 'check-in' | 'start' | 'complete' | 'no-show' | 'reject' | 'cancel',
-    reason: string | undefined,
-    idempotencyKey: string,
-  ) =>
-    request<BookingRecord>(
-      `/api/v1/salon-businesses/${encodeURIComponent(salonBusinessId)}/bookings/${encodeURIComponent(bookingId)}/${action}`,
-      { method: 'POST', body: reason ? { reason } : {}, idempotencyKey },
-    ),
-  reschedule: (
-    salonBusinessId: string,
-    bookingId: string,
-    body: { branchId: string; serviceId: string; staffUserId?: string; startsAt: string },
-    idempotencyKey: string,
-  ) =>
-    request<BookingRecord>(
-      `/api/v1/salon-businesses/${encodeURIComponent(salonBusinessId)}/bookings/${encodeURIComponent(bookingId)}/reschedule`,
-      { method: 'POST', body, idempotencyKey },
-    ),
-  listForStaff: (salonBusinessId: string) =>
-    request<BookingRecord[]>(`/api/v1/salon-businesses/${encodeURIComponent(salonBusinessId)}/staff/bookings`),
-  affected: (salonBusinessId: string, params: { branchId?: string; staffUserId?: string; from: string; to: string }) => {
-    const search = new URLSearchParams({ from: params.from, to: params.to });
-    if (params.branchId) search.set('branchId', params.branchId);
-    if (params.staffUserId) search.set('staffUserId', params.staffUserId);
-    return request<BookingRecord[]>(`/api/v1/salon-businesses/${encodeURIComponent(salonBusinessId)}/bookings/affected?${search.toString()}`);
+  listForSalon: (salonId: string, filters: SalonBookingFilters = {}) =>
+    request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings${qs(filters)}`),
+  getForSalon: (salonId: string, bookingId: string) =>
+    request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}`),
+  action: (salonId: string, bookingId: string, action: 'check-in' | 'start' | 'complete' | 'no-show' | 'reject' | 'cancel', reason?: string) =>
+    request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}/${action}`, {
+      method: 'POST', body: reason ? { reason } : {}, idempotencyKey: crypto.randomUUID(),
+    }),
+  reschedule: (salonId: string, bookingId: string, body: { branchId: string; serviceId: string; staffUserId?: string | null; startsAt: string }) =>
+    request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}/reschedule`, {
+      method: 'POST', body, idempotencyKey: crypto.randomUUID(),
+    }),
+  createForSalon: (salonId: string, body: CreateSalonBookingRequest) =>
+    request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings`, {
+      method: 'POST', body, idempotencyKey: crypto.randomUUID(),
+    }),
+  listForStaff: (salonId: string, filters: { status?: BookingStatus; from?: string; to?: string; page?: number; size?: number } = {}) => {
+    const s = new URLSearchParams();
+    if (filters.status) s.set('status', filters.status);
+    if (filters.from) s.set('from', filters.from);
+    if (filters.to) s.set('to', filters.to);
+    if (filters.page !== undefined) s.set('page', String(filters.page));
+    if (filters.size !== undefined) s.set('size', String(filters.size));
+    const v = s.toString();
+    return request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/staff/bookings${v ? `?${v}` : ''}`);
+  },
+  staffAction: (salonId: string, bookingId: string, action: 'check-in' | 'start' | 'complete' | 'no-show', reason?: string) =>
+    request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/staff/bookings/${encodeURIComponent(bookingId)}/${action}`, {
+      method: 'POST', body: reason ? { reason } : {}, idempotencyKey: crypto.randomUUID(),
+    }),
+  affected: (salonId: string, filters: { branchId?: string; staffUserId?: string; from: string; to: string; page?: number; size?: number }) => {
+    const s = new URLSearchParams({ from: filters.from, to: filters.to });
+    if (filters.branchId) s.set('branchId', filters.branchId);
+    if (filters.staffUserId) s.set('staffUserId', filters.staffUserId);
+    if (filters.page !== undefined) s.set('page', String(filters.page));
+    if (filters.size !== undefined) s.set('size', String(filters.size));
+    return request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/affected?${s.toString()}`);
   },
 };
