@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { platformApi } from '@/api/platform.api';
-import { bookingsApi } from '@/api/bookings.api';
 import { reviewsApi } from '@/api/reviews.api';
 import { userMessage } from '@/api/errors';
 import type { ReviewStatus, SalonBusiness, SalonBusinessStatus } from '@/api/types';
@@ -64,25 +63,15 @@ export function PlatformSalons() {
     queryFn: () => platformApi.listSalons(status, page, 20),
   });
   const review = useMutation({
-    mutationFn: async ({ salon, action, reason }: { salon: SalonBusiness; action: ReviewAction; reason: string }) => {
-      if (action === 'suspend') {
-        const from = new Date();
-        const to = new Date();
-        to.setDate(to.getDate() + 90);
-        const affected = await bookingsApi.affected(salon.id, { from: from.toISOString(), to: to.toISOString(), size: 10 });
-        if (affected.totalItems > 0) {
-          const names = affected.items.map((b) => `${b.reference} (${b.customerName}, ${b.branchName})`).join('; ');
-          throw new Error(`This salon has ${affected.totalItems} upcoming booking(s) in the next 90 days. Reschedule/cancel them before suspending. Examples: ${names}`);
-        }
-      }
-      return decide(salon, action, reason);
-    },
+    // The API refuses to suspend a salon with upcoming bookings and says so.
+    mutationFn: ({ salon, action, reason }: { salon: SalonBusiness; action: ReviewAction; reason: string }) =>
+      decide(salon, action, reason),
     onSuccess: async (_salon, variables) => {
       setReasons((values) => ({ ...values, [variables.salon.id]: '' }));
       setError(null);
       await queryClient.invalidateQueries({ queryKey: ['platform-salons'] });
     },
-    onError: (reason) => setError(reason instanceof Error ? reason.message : userMessage(reason, 'We could not update this salon review status.')),
+    onError: (reason) => setError(userMessage(reason, 'We could not update this salon review status.')),
   });
 
   const actionsFor = (salon: SalonBusiness): ReviewAction[] => {
