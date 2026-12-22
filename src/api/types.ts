@@ -440,6 +440,32 @@ export interface TeamStaffWorkingHoursRequest {
   ranges: WorkingTimeRange[];
 }
 
+/** Someone's bookable profile. `id` is the profile, `userId` the account. */
+export interface StaffProfile {
+  id: string;
+  displayName: string;
+  title: string | null;
+  userId: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+  branchIds: string[];
+}
+
+export interface StaffTimeOff {
+  id: string;
+  staffId: string;
+  startsAt: string;
+  endsAt: string;
+  /** Null when none was given, and when the caller may not see it. */
+  reason: string | null;
+}
+
+export interface StaffTimeOffRequest {
+  /** With offset, e.g. 2026-12-24T00:00:00+05:30. */
+  startsAt: string;
+  endsAt: string;
+  reason?: string;
+}
+
 export interface BranchSchedule {
   branchId: string;
   timezone: string;

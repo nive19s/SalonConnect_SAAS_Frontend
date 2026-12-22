@@ -20,6 +20,7 @@ import { maxAvailabilityDate, todayInZone, validateAvailabilityDate } from '@/li
 import { formatDayWithYear } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useActiveSalon } from './ActiveSalon';
+import TimeOffPanel from './TimeOffPanel';
 
 const WEEKDAYS: { value: WeekDay; label: string }[] = [
   { value: 'MONDAY', label: 'Monday' },
@@ -33,7 +34,7 @@ const WEEKDAYS: { value: WeekDay; label: string }[] = [
 
 const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60] as const;
 
-type ScheduleTab = 'branch' | 'staff' | 'special';
+type ScheduleTab = 'branch' | 'staff' | 'timeOff' | 'special';
 
 interface SaveBranchSchedule {
   branchId: string;
@@ -426,6 +427,8 @@ export default function SchedulePage() {
       await queryClient.invalidateQueries({
         queryKey: ['team-working-hours', salonId, command.branchId],
       });
+      // Saving someone's first hours creates their profile, which time off needs.
+      await queryClient.invalidateQueries({ queryKey: ['staff-profiles', salonId] });
     },
   });
 
@@ -591,6 +594,7 @@ export default function SchedulePage() {
       label: branchHasNoOpeningHours ? 'Branch opening hours (not set)' : 'Branch opening hours',
     },
     { id: 'staff', label: `Staff working hours (${schedules.length})` },
+    { id: 'timeOff', label: 'Time off' },
     { id: 'special', label: `Special days (${specialDays.length})` },
   ];
 
@@ -620,7 +624,7 @@ export default function SchedulePage() {
       <header>
         <h1 className="font-display text-4xl">Schedule</h1>
         <p className="mt-2 text-ash">
-          Set branch opening hours and each staff member&apos;s weekly working hours. Available booking times are the overlap of both in the branch&apos;s local timezone.
+          Set branch opening hours, each staff member&apos;s weekly working hours and time off. Customers can book when the branch is open and someone is working and not off, in the branch&apos;s local timezone.
         </p>
       </header>
 
@@ -896,7 +900,25 @@ export default function SchedulePage() {
                 </section>
               </div>
 
-              {/* Panel 3: Special days & closures */}
+              {/* Panel 3: Staff time off */}
+              <div
+                role="tabpanel"
+                aria-labelledby={`${tabBaseId}-timeOff-tab`}
+                hidden={activeTab !== 'timeOff'}
+                className="pt-6"
+              >
+                {selectedBranch && (
+                  <TimeOffPanel
+                    key={branchId}
+                    salonId={salonId}
+                    timeZone={selectedBranch.timezone}
+                    team={schedules}
+                    active={activeTab === 'timeOff'}
+                  />
+                )}
+              </div>
+
+              {/* Panel 4: Special days & closures */}
               <div
                 role="tabpanel"
                 aria-labelledby={`${tabBaseId}-special-tab`}
