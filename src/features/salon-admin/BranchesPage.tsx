@@ -1,17 +1,12 @@
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { salonApi } from '@/api/salon.api';
-import type { CreateBranchRequest } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { applyServerErrors } from '@/lib/formErrors';
-import { BranchFields } from '@/features/salon-registration/BranchFields';
-import { branchSchema, branchToRequest, branchDefaults, BRANCH_FIELDS, type BranchValues } from '@/features/salon-registration/schemas';
 import { useActiveSalon } from './ActiveSalon';
+import BranchForm from './BranchForm';
 
 export default function BranchesPage() {
   useDocumentTitle('Branches');
@@ -19,24 +14,10 @@ export default function BranchesPage() {
   const salonId = membership.salonBusinessId;
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [publicationError, setPublicationError] = useState<string | null>(null);
 
   const branches = useQuery({ queryKey: ['branches', salonId], queryFn: () => salonApi.listBranches(salonId) });
-  const { register, handleSubmit, setError, reset, formState: { errors } } = useForm<BranchValues>({
-    resolver: zodResolver(branchSchema),
-    defaultValues: branchDefaults,
-  });
-
-  const add = useMutation({
-    mutationFn: (body: CreateBranchRequest) => salonApi.addBranch(salonId, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['branches', salonId] });
-      reset(branchDefaults);
-      setAdding(false);
-    },
-    onError: (e) => setFormError(applyServerErrors(e, setError, BRANCH_FIELDS)),
-  });
 
   const publication = useMutation({
     mutationFn: ({ branchId, published }: { branchId: string; published: boolean }) =>
@@ -49,6 +30,7 @@ export default function BranchesPage() {
   });
 
   const canAdd = can('MANAGE_BRANCHES');
+  const canEdit = canAdd && (salon?.status === 'PENDING_APPROVAL' || salon?.status === 'CHANGES_REQUESTED' || salon?.status === 'ACTIVE');
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -60,21 +42,7 @@ export default function BranchesPage() {
         {canAdd && !adding && <Button onClick={() => setAdding(true)}>Add branch</Button>}
       </header>
 
-      {adding && (
-        <form
-          noValidate
-          onSubmit={handleSubmit((v) => { setFormError(null); add.mutate(branchToRequest(v)); })}
-          className="space-y-6 bg-paper p-6"
-        >
-          <h2 className="font-display text-2xl">New branch</h2>
-          {formError && <Notice>{formError}</Notice>}
-          <BranchFields register={register} errors={errors} />
-          <div className="flex gap-3">
-            <Button type="submit" disabled={add.isPending}>{add.isPending ? 'Saving…' : 'Save branch'}</Button>
-            <Button variant="outline" onClick={() => { setAdding(false); setFormError(null); }}>Cancel</Button>
-          </div>
-        </form>
-      )}
+      {adding && <BranchForm salonId={salonId} onClose={() => setAdding(false)} />}
 
       {branches.isLoading && <Spinner label="Loading branches" />}
       {branches.isError && <Notice>We could not load branches. Please refresh the page.</Notice>}
@@ -82,7 +50,9 @@ export default function BranchesPage() {
       {branches.data?.length === 0 && !adding && <Notice tone="info">No branches yet. Add your first branch so customers can find you.</Notice>}
 
       <ul className="space-y-3">
-        {branches.data?.map((b) => (
+        {branches.data?.map((b) => editingId === b.id ? (
+          <li key={b.id}><BranchForm salonId={salonId} branch={b} onClose={() => setEditingId(null)} /></li>
+        ) : (
           <li key={b.id} className="bg-paper p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -100,6 +70,11 @@ export default function BranchesPage() {
                     onClick={() => publication.mutate({ branchId: b.id, published: !b.published })}
                   >
                     {b.published ? 'Unpublish' : 'Publish'}
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button variant="outline" size="md" aria-label={`Edit ${b.name}`} onClick={() => setEditingId(b.id)}>
+                    Edit
                   </Button>
                 )}
                 {can('MANAGE_STAFF_SCHEDULES') && (

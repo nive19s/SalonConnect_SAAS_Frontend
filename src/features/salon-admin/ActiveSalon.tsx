@@ -66,7 +66,7 @@ export function ActiveSalonProvider({ children }: { children: ReactNode }) {
       can: (p) => roleCan(membership.role, p),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [membership, results.map((r) => r.data?.id).join(','), results.map((r) => r.isLoading).join(',')]);
+  }, [membership, results.map((r) => r.dataUpdatedAt).join(','), results.map((r) => r.isLoading).join(',')]);
 
   if (!value) {
     return (
