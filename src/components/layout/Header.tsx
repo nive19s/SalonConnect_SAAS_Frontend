@@ -7,21 +7,17 @@ import Container from '@/components/ui/Container';
 import { Close, Menu } from '@/components/ui/Icons';
 import NotificationsControl from './NotificationsControl';
 import { getStoredActiveSalonId } from '@/lib/activeSalonStorage';
-import { initials, userRoleLabel } from '@/lib/identity';
+import { userRoleLabel } from '@/lib/identity';
+import UserAvatar from '@/components/ui/UserAvatar';
 
-function ProfileIdentity({ fullName, role }: { fullName: string; role: string }) {
+function ProfileIdentity({ fullName, role, avatarUrl }: { fullName: string; role: string; avatarUrl: string | null }) {
   return (
     <Link
       to="/account"
       aria-label={`Profile for ${fullName}, ${role}`}
       className="flex items-center gap-2"
     >
-      <span
-        aria-hidden="true"
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-paper"
-      >
-        {initials(fullName)}
-      </span>
+      <UserAvatar fullName={fullName} avatarUrl={avatarUrl} size="sm" />
       <span className="grid text-left leading-tight">
         <span className="max-w-36 truncate text-sm font-medium">{fullName}</span>
         <span className="max-w-36 truncate text-xs text-ash">{role}</span>
@@ -94,7 +90,7 @@ export default function Header() {
                 </NavLink>
                 <div className="flex flex-col gap-1 lg:hidden">
                   <div className="border-b border-line py-3">
-                    <ProfileIdentity fullName={me.fullName} role={roleLabel} />
+                    <ProfileIdentity fullName={me.fullName} role={roleLabel} avatarUrl={me.avatarUrl} />
                   </div>
                   <Button
                     variant="outline"
@@ -137,7 +133,7 @@ export default function Header() {
           )}
           {signedIn && me && (
             <div className="hidden lg:block">
-              <ProfileIdentity fullName={me.fullName} role={roleLabel} />
+              <ProfileIdentity fullName={me.fullName} role={roleLabel} avatarUrl={me.avatarUrl} />
             </div>
           )}
           <button

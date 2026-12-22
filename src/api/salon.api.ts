@@ -13,4 +13,18 @@ export const salonApi = {
       method: 'PUT',
       body: { published },
     }),
+  uploadDisplayImage: (salonId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<SalonBusiness>(`/api/v1/salon-businesses/${salonId}/display-image`, { method: 'PUT', body });
+  },
+  deleteDisplayImage: (salonId: string) =>
+    request<SalonBusiness>(`/api/v1/salon-businesses/${salonId}/display-image`, { method: 'DELETE' }),
+  uploadCoverImage: (salonId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<SalonBusiness>(`/api/v1/salon-businesses/${salonId}/cover-image`, { method: 'PUT', body });
+  },
+  deleteCoverImage: (salonId: string) =>
+    request<SalonBusiness>(`/api/v1/salon-businesses/${salonId}/cover-image`, { method: 'DELETE' }),
 };

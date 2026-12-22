@@ -42,6 +42,7 @@ export interface MeResponse {
   phone: string | null;
   preferredLanguage: string;
   emailVerified: boolean;
+  avatarUrl: string | null;
   roles: PlatformRole[];
   memberships: MembershipView[];
 }
@@ -79,6 +80,8 @@ export interface SalonBusiness {
   countryCode: string;
   defaultCurrency: string;
   status: SalonBusinessStatus;
+  displayImageUrl: string | null;
+  coverImageUrl: string | null;
   version: number;
 }
 
@@ -121,6 +124,7 @@ export interface PublicSalonSearchResult {
   description: string | null;
   countryCode: string;
   defaultCurrency: string;
+  displayImageUrl?: string | null;
   branches: PublicBranchSummary[];
   serviceCategories: string[];
   serviceNames?: string[];
@@ -136,6 +140,7 @@ export interface PublicBranchSummary {
 }
 
 export interface PublicSalonProfile extends Omit<PublicSalonSearchResult, 'branches' | 'serviceCategories' | 'serviceNames'> {
+  displayImageUrl?: string | null;
   coverImageUrl?: string | null;
   reviews?: PublicSalonReview[];
   branches: PublicBranch[];
@@ -225,6 +230,7 @@ export interface SalonService {
   price: number;
   currency: string;
   status: 'ACTIVE' | 'INACTIVE';
+  imageUrl: string | null;
   version: number;
 }
 

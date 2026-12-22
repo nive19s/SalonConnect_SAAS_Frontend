@@ -4,6 +4,12 @@ import type { TokenResponse } from './types';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 
+export function apiAssetUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
 /** Fired when the refresh token is rejected, so the UI can drop the session. */
 export const SESSION_ENDED_EVENT = 'glamora:session-ended';
 
@@ -21,8 +27,9 @@ export interface RequestOptions extends Omit<RawOptions, 'token'> {
 }
 
 async function rawFetch<T>(path: string, opts: RawOptions): Promise<T> {
+  const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
 
@@ -31,7 +38,7 @@ async function rawFetch<T>(path: string, opts: RawOptions): Promise<T> {
     res = await fetch(`${BASE_URL}${path}`, {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.body !== undefined ? (isFormData ? (opts.body as FormData) : JSON.stringify(opts.body)) : undefined,
       signal: opts.signal,
     });
   } catch (cause) {

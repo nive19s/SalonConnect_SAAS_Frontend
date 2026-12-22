@@ -1,12 +1,56 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { salonApi } from '@/api/salon.api';
+import { userMessage } from '@/api/errors';
+import type { SalonBusiness } from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import ImageUploadField from '@/components/ui/ImageUploadField';
 import Spinner from '@/components/ui/Spinner';
 import { Notice } from '@/components/ui/Form';
 import { useActiveSalon } from './ActiveSalon';
 
+type MediaTarget = 'display' | 'cover';
+
 export default function SettingsPage() {
   useDocumentTitle('Salon settings');
   const { salon, salonLoading } = useActiveSalon();
+  const queryClient = useQueryClient();
+  const [errors, setErrors] = useState<Partial<Record<MediaTarget, string | null>>>({});
+
+  const syncSalon = async (updated: SalonBusiness, target: MediaTarget) => {
+    setErrors((prev) => ({ ...prev, [target]: null }));
+    queryClient.setQueryData(['salon', updated.id], updated);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['salon', updated.id] }),
+      queryClient.invalidateQueries({ queryKey: ['marketplace'] }),
+    ]);
+  };
+
+  const uploadDisplay = useMutation({
+    mutationFn: (file: File) => salonApi.uploadDisplayImage(salon!.id, file),
+    onSuccess: (updated) => void syncSalon(updated, 'display'),
+    onError: (reason) => setErrors((prev) => ({ ...prev, display: userMessage(reason, 'Could not upload display image.') })),
+  });
+  const removeDisplay = useMutation({
+    mutationFn: () => salonApi.deleteDisplayImage(salon!.id),
+    onSuccess: (updated) => void syncSalon(updated, 'display'),
+    onError: (reason) => setErrors((prev) => ({ ...prev, display: userMessage(reason, 'Could not remove display image.') })),
+  });
+
+  const uploadCover = useMutation({
+    mutationFn: (file: File) => salonApi.uploadCoverImage(salon!.id, file),
+    onSuccess: (updated) => void syncSalon(updated, 'cover'),
+    onError: (reason) => setErrors((prev) => ({ ...prev, cover: userMessage(reason, 'Could not upload cover image.') })),
+  });
+  const removeCover = useMutation({
+    mutationFn: () => salonApi.deleteCoverImage(salon!.id),
+    onSuccess: (updated) => void syncSalon(updated, 'cover'),
+    onError: (reason) => setErrors((prev) => ({ ...prev, cover: userMessage(reason, 'Could not remove cover image.') })),
+  });
+
   if (salonLoading || !salon) return <Spinner label="Loading settings" />;
+
+  const canEditImages = salon.status === 'PENDING_APPROVAL' || salon.status === 'CHANGES_REQUESTED' || salon.status === 'ACTIVE';
 
   const rows: [string, string][] = [
     ['Display name', salon.displayName],
@@ -20,17 +64,66 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="max-w-3xl space-y-10">
       <h1 className="font-display text-4xl">Settings</h1>
-      <Notice tone="info">Editing salon details is not available yet. It needs a salon update endpoint in the API.</Notice>
-      <dl className="divide-y divide-line bg-paper">
-        {rows.map(([k, v]) => (
-          <div key={k} className="grid gap-1 px-5 py-4 sm:grid-cols-[12rem_1fr]">
-            <dt className="text-sm text-ash">{k}</dt>
-            <dd>{v}</dd>
+
+      <section aria-labelledby="salon-images-heading" className="space-y-6 bg-paper p-6">
+        <div>
+          <h2 id="salon-images-heading" className="font-display text-2xl">Salon images</h2>
+          <p className="mt-1 text-sm text-ash">
+            Upload a display image for salon search cards and a wide cover banner for your salon details page.
+          </p>
+        </div>
+
+        {!canEditImages && (
+          <Notice tone="info">Salon images cannot be updated while your salon is {salon.status.toLowerCase()}.</Notice>
+        )}
+
+        <div className="space-y-8 border-t border-line pt-6">
+          <ImageUploadField
+            title="Salon display image"
+            description="Shown on cards in the salon search results."
+            imageUrl={salon.displayImageUrl}
+            fallbackLabel={salon.displayName}
+            previewClassName="aspect-[1.62] w-full max-w-[16rem]"
+            disabled={!canEditImages}
+            uploading={uploadDisplay.isPending}
+            removing={removeDisplay.isPending}
+            error={errors.display}
+            onUpload={(file) => uploadDisplay.mutate(file)}
+            onRemove={() => removeDisplay.mutate()}
+          />
+
+          <div className="border-t border-line pt-6">
+            <ImageUploadField
+              title="Salon cover image"
+              description="Shown across the hero header of your salon details page."
+              imageUrl={salon.coverImageUrl}
+              fallbackLabel={salon.displayName}
+              previewClassName="aspect-[2.2] w-full max-w-md"
+              disabled={!canEditImages}
+              uploading={uploadCover.isPending}
+              removing={removeCover.isPending}
+              error={errors.cover}
+              onUpload={(file) => uploadCover.mutate(file)}
+              onRemove={() => removeCover.mutate()}
+            />
           </div>
-        ))}
-      </dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="salon-details-heading" className="space-y-4">
+        <h2 id="salon-details-heading" className="font-display text-2xl">Business details</h2>
+        <Notice tone="info">Editing text details is not available yet. It needs a salon update endpoint in the API.</Notice>
+        <dl className="divide-y divide-line bg-paper">
+          {rows.map(([k, v]) => (
+            <div key={k} className="grid gap-1 px-5 py-4 sm:grid-cols-[12rem_1fr]">
+              <dt className="text-sm text-ash">{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }

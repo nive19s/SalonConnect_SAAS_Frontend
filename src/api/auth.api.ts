@@ -7,4 +7,10 @@ export const authApi = {
   logout: (refreshToken: string) =>
     request<void>('/api/v1/auth/logout', { method: 'POST', body: { refreshToken }, auth: false }),
   me: () => request<MeResponse>('/api/v1/me'),
+  uploadAvatar: (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<MeResponse>('/api/v1/me/avatar', { method: 'PUT', body });
+  },
+  deleteAvatar: () => request<MeResponse>('/api/v1/me/avatar', { method: 'DELETE' }),
 };

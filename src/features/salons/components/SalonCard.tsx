@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { apiAssetUrl } from '@/api/client';
 import type { PublicSalonSearchResult } from '@/api/types';
 import { ArrowRight, Star } from '@/components/ui/Icons';
 
@@ -14,7 +15,10 @@ function PinIcon() {
 
 export default function SalonCard({ salon }: { salon: PublicSalonSearchResult }) {
   const [isFavorite, setIsFavorite] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imagePlaceholder = salon.displayName.trim().charAt(0).toUpperCase() || 'S';
+  const displayImageUrl = apiAssetUrl(salon.displayImageUrl);
+  const showDisplayImage = Boolean(displayImageUrl && displayImageUrl !== failedSrc);
   const branch = salon.branches[0];
   const serviceTags = [...(salon.serviceCategories ?? []), ...(salon.serviceNames ?? [])]
     .map((tag) => tag.trim())
@@ -26,8 +30,21 @@ export default function SalonCard({ salon }: { salon: PublicSalonSearchResult })
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[1.2rem] border border-white/80 bg-white shadow-[0_8px_24px_rgba(74,49,32,0.12)] transition-shadow duration-300 hover:shadow-[0_14px_32px_rgba(74,49,32,0.18)]">
-      <div className="relative grid aspect-[1.62] place-items-center bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8]">
-        <span aria-hidden="true" className="font-display text-7xl text-[#b8792b]/55">{imagePlaceholder}</span>
+      <div className="relative grid aspect-[1.62] place-items-center overflow-hidden bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8]">
+        {showDisplayImage ? (
+          <img
+            src={displayImageUrl!}
+            alt={`${salon.displayName} salon`}
+            width={640}
+            height={395}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedSrc(displayImageUrl)}
+            className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <span aria-hidden="true" className="font-display text-7xl text-[#b8792b]/55">{imagePlaceholder}</span>
+        )}
         <button
           type="button"
           aria-label={isFavorite ? `Remove ${salon.displayName} from favorites` : `Add ${salon.displayName} to favorites`}

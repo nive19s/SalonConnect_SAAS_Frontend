@@ -4,8 +4,8 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import Button from '@/components/ui/Button';
 import { Close, Menu } from '@/components/ui/Icons';
 import NotificationsControl from '@/components/layout/NotificationsControl';
+import UserAvatar from '@/components/ui/UserAvatar';
 import { cn } from '@/lib/cn';
-import { initials } from '@/lib/identity';
 
 export interface PortalNavItem {
   label: string;
@@ -39,12 +39,7 @@ export default function PortalLayout({ title, identityRole = title, nav, switche
                 aria-label={`Profile for ${me.fullName}, ${identityRole}`}
                 className="hidden min-w-0 items-center gap-2 md:flex"
               >
-                <span
-                  aria-hidden="true"
-                  className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-paper"
-                >
-                  {initials(me.fullName)}
-                </span>
+                <UserAvatar fullName={me.fullName} avatarUrl={me.avatarUrl} size="sm" />
                 <span className="grid min-w-0 text-left">
                   <span className="max-w-36 truncate text-sm font-medium">{me.fullName}</span>
                   <span className="max-w-36 truncate text-xs text-ash">{identityRole}</span>
@@ -80,12 +75,7 @@ export default function PortalLayout({ title, identityRole = title, nav, switche
                 aria-label={`Profile for ${me.fullName}, ${identityRole}`}
                 className="flex min-w-0 items-center gap-2"
               >
-                <span
-                  aria-hidden="true"
-                  className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-paper"
-                >
-                  {initials(me.fullName)}
-                </span>
+                <UserAvatar fullName={me.fullName} avatarUrl={me.avatarUrl} size="sm" />
                 <span className="grid min-w-0">
                   <span className="max-w-36 truncate text-sm font-medium">{me.fullName}</span>
                   <span className="max-w-36 truncate text-xs text-ash">{identityRole}</span>

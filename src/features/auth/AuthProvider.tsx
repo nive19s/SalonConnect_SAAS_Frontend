@@ -13,7 +13,7 @@ interface AuthContextValue {
   login: (body: LoginRequest) => Promise<MeResponse>;
   register: (body: RegisterRequest) => Promise<MeResponse>;
   logout: () => Promise<void>;
-  reloadMe: () => Promise<void>;
+  reloadMe: (next?: MeResponse) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (refreshToken) await authApi.logout(refreshToken).catch(() => undefined);
         endSession();
       },
-      reloadMe: async () => setMe(await authApi.me()),
+      reloadMe: async (next?: MeResponse) => setMe(next ?? (await authApi.me())),
     }),
     [status, me, startSession, endSession],
   );

@@ -13,6 +13,7 @@ import type {
 import { userMessage } from '@/api/errors';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextField, TextAreaField } from '@/components/ui/Form';
+import ImageUploadField from '@/components/ui/ImageUploadField';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useActiveSalon } from './ActiveSalon';
@@ -43,6 +44,8 @@ export default function ServicesPage() {
   const [serviceDraft, setServiceDraft] = useState<ServiceDraft>(emptyService);
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [offeringDraft, setOfferingDraft] = useState<OfferingDraft>(emptyOffering);
+  const [activeImageServiceId, setActiveImageServiceId] = useState<string | null>(null);
+  const [imageErrorByService, setImageErrorByService] = useState<Record<string, string | null>>({});
   const [error, setError] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
@@ -121,6 +124,48 @@ export default function ServicesPage() {
     mutationFn: (id: string) => catalogueApi.activateService(salonId, id),
     onSuccess: refreshCatalogue,
     onError: reportError,
+  });
+  const serviceImageUpload = useMutation({
+    mutationFn: ({ serviceId, file }: { serviceId: string; file: File }) => {
+      setActiveImageServiceId(serviceId);
+      return catalogueApi.uploadServiceImage(salonId, serviceId, file);
+    },
+    onSuccess: async (updated) => {
+      setActiveImageServiceId(null);
+      setImageErrorByService((prev) => ({ ...prev, [updated.id]: null }));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['services', salonId] }),
+        queryClient.invalidateQueries({ queryKey: ['marketplace'] }),
+      ]);
+    },
+    onError: (reason, variables) => {
+      setActiveImageServiceId(null);
+      setImageErrorByService((prev) => ({
+        ...prev,
+        [variables.serviceId]: userMessage(reason, 'Could not upload service image.'),
+      }));
+    },
+  });
+  const serviceImageRemove = useMutation({
+    mutationFn: (serviceId: string) => {
+      setActiveImageServiceId(serviceId);
+      return catalogueApi.deleteServiceImage(salonId, serviceId);
+    },
+    onSuccess: async (updated) => {
+      setActiveImageServiceId(null);
+      setImageErrorByService((prev) => ({ ...prev, [updated.id]: null }));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['services', salonId] }),
+        queryClient.invalidateQueries({ queryKey: ['marketplace'] }),
+      ]);
+    },
+    onError: (reason, serviceId) => {
+      setActiveImageServiceId(null);
+      setImageErrorByService((prev) => ({
+        ...prev,
+        [serviceId]: userMessage(reason, 'Could not remove service image.'),
+      }));
+    },
   });
   const offeringSave = useMutation({
     mutationFn: ({ serviceId, body }: { serviceId: string; body: BranchOfferingRequest }) =>
@@ -288,29 +333,43 @@ export default function ServicesPage() {
             </form>
             <ul className="divide-y divide-line bg-paper">
               {services.map((service) => (
-                <li key={service.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
-                  <div>
-                    <p className="font-medium">{service.name} {service.status === 'INACTIVE' && <span className="text-xs text-ash">(inactive)</span>}</p>
-                    <p className="mt-1 text-sm text-ash">
-                      {service.category ?? 'Uncategorised'}
-                      {' · '}{service.durationMinutes} min · {service.price} {service.currency}
-                    </p>
+                <li key={service.id} className="space-y-4 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="font-medium">{service.name} {service.status === 'INACTIVE' && <span className="text-xs text-ash">(inactive)</span>}</p>
+                      <p className="mt-1 text-sm text-ash">
+                        {service.category ?? 'Uncategorised'}
+                        {' · '}{service.durationMinutes} min · {service.price} {service.currency}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="outline" onClick={() => {
+                        setServiceDraft({
+                          category: service.category ?? '',
+                          name: service.name,
+                          description: service.description ?? '',
+                          durationMinutes: String(service.durationMinutes),
+                          price: String(service.price),
+                        });
+                        setEditingServiceId(service.id);
+                      }}>Edit</Button>
+                      {service.status === 'ACTIVE'
+                        ? <Button variant="outline" disabled={serviceDeactivate.isPending} onClick={() => serviceDeactivate.mutate(service.id)}>Deactivate</Button>
+                        : <Button variant="outline" disabled={serviceActivate.isPending} onClick={() => serviceActivate.mutate(service.id)}>Activate</Button>}
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => {
-                      setServiceDraft({
-                        category: service.category ?? '',
-                        name: service.name,
-                        description: service.description ?? '',
-                        durationMinutes: String(service.durationMinutes),
-                        price: String(service.price),
-                      });
-                      setEditingServiceId(service.id);
-                    }}>Edit</Button>
-                    {service.status === 'ACTIVE'
-                      ? <Button variant="outline" disabled={serviceDeactivate.isPending} onClick={() => serviceDeactivate.mutate(service.id)}>Deactivate</Button>
-                      : <Button variant="outline" disabled={serviceActivate.isPending} onClick={() => serviceActivate.mutate(service.id)}>Activate</Button>}
-                  </div>
+                  <ImageUploadField
+                    title={`${service.name} image`}
+                    description="Shown on this service card on your public salon details page."
+                    imageUrl={service.imageUrl}
+                    fallbackLabel={service.name}
+                    previewClassName="aspect-[1.7] w-32"
+                    uploading={serviceImageUpload.isPending && activeImageServiceId === service.id}
+                    removing={serviceImageRemove.isPending && activeImageServiceId === service.id}
+                    error={imageErrorByService[service.id]}
+                    onUpload={(file) => serviceImageUpload.mutate({ serviceId: service.id, file })}
+                    onRemove={() => serviceImageRemove.mutate(service.id)}
+                  />
                 </li>
               ))}
               {services.length === 0 && <li className="p-4 text-sm text-ash">No services found.</li>}

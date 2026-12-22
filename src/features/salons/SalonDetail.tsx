@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { apiAssetUrl } from '@/api/client';
 import { marketplaceApi } from '@/api/marketplace.api';
 import type { PublicService } from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -18,19 +19,20 @@ interface SalonPhotoProps {
 }
 
 function SalonPhoto({ imageUrl, alt, label, priority = false }: SalonPhotoProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const resolvedUrl = apiAssetUrl(imageUrl);
   const initial = label.trim().charAt(0).toUpperCase() || 'S';
 
-  if (imageUrl && !failed) {
+  if (resolvedUrl && resolvedUrl !== failedSrc) {
     return (
       <img
-        src={imageUrl}
+        src={resolvedUrl}
         alt={alt}
         width={1200}
         height={800}
         loading={priority ? undefined : 'lazy'}
         fetchPriority={priority ? 'high' : undefined}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(resolvedUrl)}
         className="absolute inset-0 h-full w-full object-cover"
       />
     );

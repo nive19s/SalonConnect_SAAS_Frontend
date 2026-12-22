@@ -34,6 +34,13 @@ export const catalogueApi = {
     request<SalonService>(`${root(salonId)}/services/${serviceId}/deactivate`, { method: 'POST' }),
   activateService: (salonId: string, serviceId: string) =>
     request<SalonService>(`${root(salonId)}/services/${serviceId}/activate`, { method: 'POST' }),
+  uploadServiceImage: (salonId: string, serviceId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<SalonService>(`${root(salonId)}/services/${serviceId}/image`, { method: 'PUT', body });
+  },
+  deleteServiceImage: (salonId: string, serviceId: string) =>
+    request<SalonService>(`${root(salonId)}/services/${serviceId}/image`, { method: 'DELETE' }),
   listBranchOfferings: (salonId: string, branchId: string) =>
     request<BranchOffering[]>(`${root(salonId)}/branches/${branchId}/services`),
   saveBranchOffering: (salonId: string, branchId: string, serviceId: string, body: BranchOfferingRequest) =>
