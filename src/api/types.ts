@@ -349,8 +349,11 @@ export interface SalonMember {
   role: SalonRole;
   status: string;
   staffTitle: string | null;
+  /** Empty means every branch. A manager of some branches only gets the ones they share. */
   branchIds: string[];
   since: string;
+  /** Whether the signed-in user may change or remove this member. */
+  manageable: boolean;
 }
 
 export interface MembershipInvitationSummary {
@@ -362,9 +365,11 @@ export interface MembershipInvitationSummary {
   status: string;
   expiresAt: string;
   createdAt: string;
+  /** Whether the signed-in user may cancel this invitation. */
+  manageable: boolean;
 }
 
-export interface CreatedMembershipInvitation extends MembershipInvitationSummary {
+export interface CreatedMembershipInvitation extends Omit<MembershipInvitationSummary, 'manageable'> {
   token?: string;
 }
 

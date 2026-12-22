@@ -209,9 +209,12 @@ export default function StaffPage() {
                     {member.email && <p className="mt-1 text-sm text-ash">{member.email}</p>}
                     <p className="mt-1 text-sm text-ash">{member.branchIds.length ? member.branchIds.map((id) => branchNames.get(id) ?? id).join(', ') : 'All branches'}</p>
                   </div>
-                  {member.role !== 'OWNER' && <Button variant="outline" disabled={revokeMember.isPending} onClick={() => {
+                  {member.manageable && <Button variant="outline" disabled={revokeMember.isPending} onClick={() => {
                     if (window.confirm('Revoke this member’s access to the salon?')) revokeMember.mutate(member.membershipId);
                   }}>Revoke access</Button>}
+                  {!member.manageable && member.role !== 'OWNER' && (
+                    <p className="text-xs text-ash">Also has access to other branches. Only the owner can change this.</p>
+                  )}
                 </li>
               ))}
               {visibleMembers.length === 0 && <li className="p-4 text-sm text-ash">No active members found.</li>}
@@ -230,7 +233,9 @@ export default function StaffPage() {
                       {' · Expires '}{new Date(invitation.expiresAt).toLocaleString()}
                     </p>
                   </div>
-                  <Button variant="outline" disabled={cancelInvite.isPending} onClick={() => cancelInvite.mutate(invitation.id)}>Cancel invitation</Button>
+                  {invitation.manageable
+                    ? <Button variant="outline" disabled={cancelInvite.isPending} onClick={() => cancelInvite.mutate(invitation.id)}>Cancel invitation</Button>
+                    : <p className="text-xs text-ash">Also covers other branches. Only the owner can cancel this.</p>}
                 </li>
               ))}
               {visibleInvitations.length === 0 && <li className="p-4 text-sm text-ash">No pending invitations.</li>}
