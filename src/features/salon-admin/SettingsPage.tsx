@@ -7,7 +7,10 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import ImageUploadField from '@/components/ui/ImageUploadField';
 import Spinner from '@/components/ui/Spinner';
 import { Notice } from '@/components/ui/Form';
+import Button from '@/components/ui/Button';
 import { useActiveSalon } from './ActiveSalon';
+import ReviewStatus from './ReviewStatus';
+import SalonDetailsForm from './SalonDetailsForm';
 
 type MediaTarget = 'display' | 'cover';
 
@@ -16,6 +19,8 @@ export default function SettingsPage() {
   const { salon, salonLoading } = useActiveSalon();
   const queryClient = useQueryClient();
   const [errors, setErrors] = useState<Partial<Record<MediaTarget, string | null>>>({});
+
+  const [editing, setEditing] = useState(false);
 
   const syncSalon = async (updated: SalonBusiness, target: MediaTarget) => {
     setErrors((prev) => ({ ...prev, [target]: null }));
@@ -50,7 +55,7 @@ export default function SettingsPage() {
 
   if (salonLoading || !salon) return <Spinner label="Loading settings" />;
 
-  const canEditImages = salon.status === 'PENDING_APPROVAL' || salon.status === 'CHANGES_REQUESTED' || salon.status === 'ACTIVE';
+  const canEdit = salon.status === 'PENDING_APPROVAL' || salon.status === 'CHANGES_REQUESTED' || salon.status === 'ACTIVE';
 
   const rows: [string, string][] = [
     ['Display name', salon.displayName],
@@ -67,6 +72,8 @@ export default function SettingsPage() {
     <div className="max-w-3xl space-y-10">
       <h1 className="font-display text-4xl">Settings</h1>
 
+      {salon.status !== 'ACTIVE' && <ReviewStatus salon={salon} onSettingsPage />}
+
       <section aria-labelledby="salon-images-heading" className="space-y-6 bg-paper p-6">
         <div>
           <h2 id="salon-images-heading" className="font-display text-2xl">Salon images</h2>
@@ -75,7 +82,7 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        {!canEditImages && (
+        {!canEdit && (
           <Notice tone="info">Salon images cannot be updated while your salon is {salon.status.toLowerCase()}.</Notice>
         )}
 
@@ -86,7 +93,7 @@ export default function SettingsPage() {
             imageUrl={salon.displayImageUrl}
             fallbackLabel={salon.displayName}
             previewClassName="aspect-[1.62] w-full max-w-[16rem]"
-            disabled={!canEditImages}
+            disabled={!canEdit}
             uploading={uploadDisplay.isPending}
             removing={removeDisplay.isPending}
             error={errors.display}
@@ -101,7 +108,7 @@ export default function SettingsPage() {
               imageUrl={salon.coverImageUrl}
               fallbackLabel={salon.displayName}
               previewClassName="aspect-[2.2] w-full max-w-md"
-              disabled={!canEditImages}
+              disabled={!canEdit}
               uploading={uploadCover.isPending}
               removing={removeCover.isPending}
               error={errors.cover}
@@ -113,16 +120,25 @@ export default function SettingsPage() {
       </section>
 
       <section aria-labelledby="salon-details-heading" className="space-y-4">
-        <h2 id="salon-details-heading" className="font-display text-2xl">Business details</h2>
-        <Notice tone="info">Editing text details is not available yet. It needs a salon update endpoint in the API.</Notice>
-        <dl className="divide-y divide-line bg-paper">
-          {rows.map(([k, v]) => (
-            <div key={k} className="grid gap-1 px-5 py-4 sm:grid-cols-[12rem_1fr]">
-              <dt className="text-sm text-ash">{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 id="salon-details-heading" className="font-display text-2xl">Business details</h2>
+          {canEdit && !editing && <Button variant="outline" onClick={() => setEditing(true)}>Edit details</Button>}
+        </div>
+        {!canEdit && (
+          <Notice tone="info">Business details cannot be updated while your salon is {salon.status.toLowerCase()}.</Notice>
+        )}
+        {editing && canEdit ? (
+          <SalonDetailsForm salon={salon} onClose={() => setEditing(false)} />
+        ) : (
+          <dl className="divide-y divide-line bg-paper">
+            {rows.map(([k, v]) => (
+              <div key={k} className="grid gap-1 px-5 py-4 sm:grid-cols-[12rem_1fr]">
+                <dt className="text-sm text-ash">{k}</dt>
+                <dd className="min-w-0 whitespace-pre-line break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </section>
     </div>
   );

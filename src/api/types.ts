@@ -80,8 +80,20 @@ export interface SalonBusiness {
   countryCode: string;
   defaultCurrency: string;
   status: SalonBusinessStatus;
+  /** Why the salon has this status, written by a platform admin. */
+  statusReason: string | null;
+  statusChangedAt: string;
   displayImageUrl: string | null;
   coverImageUrl: string | null;
+  version: number;
+}
+
+export interface UpdateSalonBusinessRequest {
+  legalName: string;
+  displayName: string;
+  description?: string;
+  contactEmail: string;
+  contactPhone: string;
   version: number;
 }
 
@@ -97,6 +109,10 @@ export interface CreateBranchRequest {
   timezone: string;
   contactPhone?: string;
   contactEmail?: string;
+}
+
+export interface UpdateBranchRequest extends CreateBranchRequest {
+  version: number;
 }
 
 export interface Branch {
@@ -115,6 +131,7 @@ export interface Branch {
   contactEmail: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   published: boolean;
+  version: number;
 }
 
 export interface PublicSalonSearchResult {

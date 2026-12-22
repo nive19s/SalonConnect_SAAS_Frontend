@@ -6,7 +6,8 @@ Reviewed against the current backend API inventory.
 
 - Authentication, session refresh, logout, and current-user profile.
 - Email verification (and sending a new link), forgotten password and password reset.
-- Salon registration, salon details, branch listing and branch creation.
+- Salon registration, editing salon details, and sending a salon back for review after changes were requested.
+- Branch listing, creation and editing.
 - Service categories and services, including activation/deactivation.
 - Branch service offerings and pricing in the salon's default currency.
 - Public search by salon/area, city, or service; published salon profiles and branch service menus.
@@ -30,8 +31,8 @@ The backend emails account links, invitations, salon decisions and booking messa
 
 ## Partial frontend capabilities
 
-- Salon settings display the current salon details but cannot edit them because no salon update endpoint is listed.
-- Branch management lists, creates, and publishes/unpublishes branches; update and delete actions have no listed API.
+- Salon details: the web address, country and currency cannot be changed, nor the registered name once the salon is approved.
+- Branch management lists, creates, edits and publishes/unpublishes branches; there is no API to close or delete one. The API refuses a new time zone while the branch has upcoming bookings.
 - Team invitations can be accepted only by a signed-in user whose email matches the invitation.
 - Platform review requires the startup-provisioned `PLATFORM_ADMIN`; there is no API for creating the first platform admin.
 - Reschedule UI supports same-branch/same-service time changes (MVP); cross-service/branch reschedule needs a dedicated flow.

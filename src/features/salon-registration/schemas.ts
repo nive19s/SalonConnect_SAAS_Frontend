@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CreateBranchRequest, RegisterSalonBusinessRequest } from '@/api/types';
+import type { Branch, CreateBranchRequest, RegisterSalonBusinessRequest } from '@/api/types';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 
 // Limits mirror salon/web/SalonDtos.java.
@@ -57,6 +57,16 @@ export function businessToRequest(v: BusinessValues): RegisterSalonBusinessReque
     contactPhone: normalizePhone(v.contactPhone),
     countryCode: v.countryCode,
     defaultCurrency: v.defaultCurrency,
+  };
+}
+
+/** An existing branch as form values, to edit it. */
+export function branchToValues(b: Branch): BranchValues {
+  return {
+    name: b.name, addressLine1: b.addressLine1, addressLine2: b.addressLine2 ?? '', city: b.city,
+    postalCode: b.postalCode ?? '', countryCode: b.countryCode,
+    latitude: b.latitude?.toString() ?? '', longitude: b.longitude?.toString() ?? '', timezone: b.timezone,
+    contactPhone: b.contactPhone ?? '', contactEmail: b.contactEmail ?? '',
   };
 }
 

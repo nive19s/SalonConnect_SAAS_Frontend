@@ -27,9 +27,9 @@ const ACTIONS: Record<ReviewAction, string> = {
   reinstate: 'Reinstate',
 };
 
-function decide(salonId: string, action: ReviewAction, reason: string): Promise<SalonBusiness> {
+function decide({ id: salonId, version }: SalonBusiness, action: ReviewAction, reason: string): Promise<SalonBusiness> {
   switch (action) {
-    case 'approve': return platformApi.approve(salonId, reason);
+    case 'approve': return platformApi.approve(salonId, reason, version);
     case 'requestChanges': return platformApi.requestChanges(salonId, reason);
     case 'reject': return platformApi.reject(salonId, reason);
     case 'suspend': return platformApi.suspend(salonId, reason);
@@ -64,21 +64,21 @@ export function PlatformSalons() {
     queryFn: () => platformApi.listSalons(status, page, 20),
   });
   const review = useMutation({
-    mutationFn: async ({ salonId, action, reason }: { salonId: string; action: ReviewAction; reason: string }) => {
+    mutationFn: async ({ salon, action, reason }: { salon: SalonBusiness; action: ReviewAction; reason: string }) => {
       if (action === 'suspend') {
         const from = new Date();
         const to = new Date();
         to.setDate(to.getDate() + 90);
-        const affected = await bookingsApi.affected(salonId, { from: from.toISOString(), to: to.toISOString(), size: 10 });
+        const affected = await bookingsApi.affected(salon.id, { from: from.toISOString(), to: to.toISOString(), size: 10 });
         if (affected.totalItems > 0) {
           const names = affected.items.map((b) => `${b.reference} (${b.customerName}, ${b.branchName})`).join('; ');
           throw new Error(`This salon has ${affected.totalItems} upcoming booking(s) in the next 90 days. Reschedule/cancel them before suspending. Examples: ${names}`);
         }
       }
-      return decide(salonId, action, reason);
+      return decide(salon, action, reason);
     },
     onSuccess: async (_salon, variables) => {
-      setReasons((values) => ({ ...values, [variables.salonId]: '' }));
+      setReasons((values) => ({ ...values, [variables.salon.id]: '' }));
       setError(null);
       await queryClient.invalidateQueries({ queryKey: ['platform-salons'] });
     },
@@ -147,7 +147,7 @@ export function PlatformSalons() {
                         key={action}
                         variant={action === 'approve' || action === 'reinstate' ? 'primary' : 'outline'}
                         disabled={!reason.trim() || review.isPending}
-                        onClick={() => review.mutate({ salonId: salon.id, action, reason: reason.trim() })}
+                        onClick={() => review.mutate({ salon, action, reason: reason.trim() })}
                       >
                         {review.isPending ? 'Saving…' : ACTIONS[action]}
                       </Button>

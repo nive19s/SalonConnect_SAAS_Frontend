@@ -5,21 +5,12 @@ import { catalogueApi } from '@/api/catalogue.api';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
 import { staffScheduleApi } from '@/api/staff-schedule.api';
-import type { SalonBusinessStatus } from '@/api/types';
 import Spinner from '@/components/ui/Spinner';
 import { Notice } from '@/components/ui/Form';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { cn } from '@/lib/cn';
 import { useActiveSalon } from './ActiveSalon';
-
-const STATUS_TEXT: Record<SalonBusinessStatus, { title: string; body: string }> = {
-  PENDING_APPROVAL: { title: 'Waiting for approval', body: 'Glamora is reviewing your salon. You can keep setting up while you wait. Your salon will appear in search once it is approved.' },
-  CHANGES_REQUESTED: { title: 'Changes requested', body: 'Glamora asked for changes before approving your salon. Update your details and we will review them again.' },
-  ACTIVE: { title: 'Approved', body: 'Your salon is approved. Finish the setup checklist so customers can book.' },
-  REJECTED: { title: 'Not approved', body: 'Glamora could not approve this salon. Please contact support for the reason.' },
-  SUSPENDED: { title: 'Suspended', body: 'This salon is suspended and is not visible to customers. Please contact support.' },
-  DEACTIVATED: { title: 'Deactivated', body: 'This salon is deactivated.' },
-};
+import ReviewStatus, { STATUS_TEXT } from './ReviewStatus';
 
 interface Task {
   label: string;
@@ -116,7 +107,7 @@ export default function DashboardPage() {
         <p className="mt-2 text-ash">{salon.contactEmail} · {salon.contactPhone}</p>
       </header>
 
-      <Notice tone="info"><strong>{status.title}.</strong> {status.body}</Notice>
+      <ReviewStatus salon={salon} />
       {can('MANAGE_STAFF_SCHEDULES') && (
         members.isError
         || eligibilityQueries.some((query) => query.isError)
