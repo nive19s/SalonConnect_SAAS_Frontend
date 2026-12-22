@@ -44,8 +44,9 @@ export default function StaffPage() {
   const invitationsQuery = useQuery({ queryKey: ['member-invitations', salonId], queryFn: () => membersApi.listInvitations(salonId) });
   const branches = branchesQuery.data ?? [];
   const branchNames = new Map(branches.map((branch) => [branch.id, branch.name]));
-  const visibleMembers = (membersQuery.data ?? []).filter((member) =>
-    canViewAllRoles || (member.role !== 'OWNER' && member.role !== 'MANAGER'));
+  // The API also returns people who were removed (REVOKED), for history
+  const visibleMembers = (membersQuery.data ?? []).filter((member) => member.status !== 'REVOKED'
+    && (canViewAllRoles || (member.role !== 'OWNER' && member.role !== 'MANAGER')));
   const visibleInvitations = (invitationsQuery.data ?? []).filter((invitation) =>
     canViewAllRoles || (invitation.role !== 'OWNER' && invitation.role !== 'MANAGER'));
 
@@ -66,10 +67,10 @@ export default function StaffPage() {
     onSuccess: async (created) => {
       if (created.token) {
         setCreatedInvite({ token: created.token, email: created.email });
-        setNotice('Invitation created. Copy and share the link; it is available only in local development.');
+        setNotice('Invitation created. The link is also shown here because this is a development environment.');
       } else {
         setCreatedInvite(null);
-        setNotice('Invitation created, but a shareable link is unavailable in this environment. Configure invitation delivery to notify the invitee.');
+        setNotice(`We are emailing the invitation to ${created.email}. The link works for 7 days.`);
       }
       setEmail('');
       setStaffTitle('');
@@ -85,7 +86,7 @@ export default function StaffPage() {
     onError: (reason) => setError(userMessage(reason, 'We could not cancel the invitation.')),
   });
   const revokeMember = useMutation({
-    mutationFn: (userId: string) => membersApi.revokeMember(salonId, userId),
+    mutationFn: (membershipId: string) => membersApi.revokeMember(salonId, membershipId),
     onSuccess: refresh,
     onError: (reason) => setError(userMessage(reason, 'We could not revoke this membership.')),
   });
@@ -208,9 +209,9 @@ export default function StaffPage() {
                     {member.email && <p className="mt-1 text-sm text-ash">{member.email}</p>}
                     <p className="mt-1 text-sm text-ash">{member.branchIds.length ? member.branchIds.map((id) => branchNames.get(id) ?? id).join(', ') : 'All branches'}</p>
                   </div>
-                  <Button variant="outline" disabled={revokeMember.isPending} onClick={() => {
-                    if (window.confirm('Revoke this member’s access to the salon?')) revokeMember.mutate(member.userId);
-                  }}>Revoke access</Button>
+                  {member.role !== 'OWNER' && <Button variant="outline" disabled={revokeMember.isPending} onClick={() => {
+                    if (window.confirm('Revoke this member’s access to the salon?')) revokeMember.mutate(member.membershipId);
+                  }}>Revoke access</Button>}
                 </li>
               ))}
               {visibleMembers.length === 0 && <li className="p-4 text-sm text-ash">No active members found.</li>}

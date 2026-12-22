@@ -5,6 +5,7 @@ Reviewed against the current backend API inventory.
 ## Connected
 
 - Authentication, session refresh, logout, and current-user profile.
+- Email verification (and sending a new link), forgotten password and password reset.
 - Salon registration, salon details, branch listing and branch creation.
 - Service categories and services, including activation/deactivation.
 - Branch service offerings and pricing in the salon's default currency.
@@ -16,7 +17,7 @@ Reviewed against the current backend API inventory.
 - Salon member listing, invitations, invitation cancellation, membership revocation, and invitation acceptance.
 - Platform salon review queue and approve, request-changes, reject, suspend, and reinstate actions.
 
-Invitation email is not delivered by the backend. The salon admin must copy and share the one-time invitation link manually.
+The backend emails account links, invitations, salon decisions and booking messages (its README, section 4.10). With its local profile the invitation link is also shown to the salon admin.
 
 ## Remaining work, in priority order
 
@@ -25,9 +26,7 @@ Invitation email is not delivered by the backend. The salon admin must copy and 
 3. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
 4. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.
 5. **Platform operations:** customer administration, dashboards, reports and policy controls.
-6. **Communications and auth hardening:** delivery tracking and real notification adapters, plus rate limiting and account recovery.
-
-Real email/phone verification and provider-backed communication are intentionally deferred; invitation links continue to be shared manually.
+6. **Communications:** in-app messages, notification preferences and phone verification.
 
 ## Partial frontend capabilities
 

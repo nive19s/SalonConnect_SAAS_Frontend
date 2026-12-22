@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'VALIDATION_FAILED' | 'MALFORMED_REQUEST'
   | 'UNAUTHENTICATED' | 'INVALID_CREDENTIALS' | 'INVALID_TOKEN'
   | 'ACCESS_DENIED' | 'TENANT_ACCESS_DENIED' | 'ACCOUNT_DISABLED'
+  | 'LINK_INVALID_OR_EXPIRED'
   | 'NOT_FOUND'
   | 'CONFLICT' | 'EMAIL_ALREADY_REGISTERED' | 'CONCURRENT_MODIFICATION'
   | 'IDEMPOTENT_REQUEST_IN_PROGRESS' | 'SLOT_UNAVAILABLE'
@@ -36,6 +37,7 @@ const FRIENDLY: Partial<Record<ErrorCode, string>> = {
   INVALID_CREDENTIALS: 'Email or password is incorrect.',
   ACCOUNT_DISABLED: 'This account is not active. Please contact support.',
   EMAIL_ALREADY_REGISTERED: 'An account with this email already exists. Try logging in instead.',
+  LINK_INVALID_OR_EXPIRED: 'This link has expired or was already used.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   NETWORK_ERROR: 'We could not reach the server. Check your connection and try again.',
   TENANT_ACCESS_DENIED: 'You do not have access to this salon.',
