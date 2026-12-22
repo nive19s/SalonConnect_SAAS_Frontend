@@ -49,9 +49,33 @@ function SalonPhoto({ imageUrl, alt, label, priority = false }: SalonPhotoProps)
       aria-label={`${label} photo placeholder`}
       className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8]"
     >
-      <span aria-hidden="true" className="font-display text-[clamp(5rem,16vw,12rem)] leading-none text-[#b8792b]/50">
+      <span aria-hidden="true" className="font-display text-[clamp(4rem,12vw,9rem)] leading-none text-[#b8792b]/50">
         {initial}
       </span>
+    </div>
+  );
+}
+
+function SalonBadgePhoto({ imageUrl, alt, label }: { imageUrl?: string | null; alt: string; label: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const resolvedUrl = apiAssetUrl(imageUrl);
+  const initial = label.trim().charAt(0).toUpperCase() || 'S';
+
+  return (
+    <div className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#e7d8c5] bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8] sm:size-20">
+      {resolvedUrl && resolvedUrl !== failedSrc ? (
+        <img
+          src={resolvedUrl}
+          alt={alt}
+          width={80}
+          height={80}
+          decoding="async"
+          onError={() => setFailedSrc(resolvedUrl)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <span aria-hidden="true" className="font-display text-3xl text-[#b8792b]/65">{initial}</span>
+      )}
     </div>
   );
 }
@@ -117,40 +141,54 @@ export default function SalonDetail() {
       <Container className="relative py-6 md:py-10">
         <Link to="/salons" className="link-underline text-sm">Back to all salons</Link>
 
-        <header className="relative mt-5 isolate min-h-[25rem] overflow-hidden rounded-[1.75rem] border border-white/80 bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8] shadow-[0_12px_36px_rgba(74,49,32,0.12)] md:min-h-[30rem]">
-          <SalonPhoto
-            imageUrl={s.coverImageUrl}
-            alt={`${s.displayName} salon`}
-            label={s.displayName}
-            priority
-          />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#211a16]/85 via-[#211a16]/45 to-[#211a16]/5" />
-          <div className="relative flex min-h-[25rem] flex-col justify-end p-6 text-white md:min-h-[30rem] md:p-10">
-            <p className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-white/40 bg-white/15 px-3 py-1.5 text-xs font-medium tracking-wide backdrop-blur-sm">
-              <span aria-hidden="true" className="text-[#f2c276]">✦</span>
-              SALON PROFILE
-            </p>
-            <h1 className="max-w-3xl font-display text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.98] tracking-[-0.045em]">
-              {s.displayName}
-            </h1>
-            {s.description && (
-              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/85 md:text-lg">
-                {s.description}
-              </p>
-            )}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+        <header className="mt-5 overflow-hidden rounded-[1.75rem] border border-[#f0e2d7] bg-white/95 shadow-[0_12px_36px_rgba(74,49,32,0.10)]">
+          <div className="relative aspect-[2.6/1] min-h-[12rem] w-full max-h-[24rem] overflow-hidden bg-gradient-to-br from-[#f3e5d7] via-[#fdf8f3] to-[#e9d8c8]">
+            <SalonPhoto
+              imageUrl={s.coverImageUrl}
+              alt={`${s.displayName} cover banner`}
+              label={s.displayName}
+              priority
+            />
+          </div>
+
+          <div className="flex flex-col gap-6 border-t border-[#f0e2d7] p-6 md:flex-row md:items-end md:justify-between md:p-8">
+            <div className="flex min-w-0 items-start gap-4 sm:gap-5">
+              <SalonBadgePhoto
+                imageUrl={s.displayImageUrl}
+                alt={`${s.displayName} display photo`}
+                label={s.displayName}
+              />
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 rounded-full border border-[#e7d8c5] bg-[#fcf8f5] px-3 py-1 text-[11px] font-semibold tracking-wider text-[#925a2a]">
+                  <span aria-hidden="true" className="text-[#b8792b]">✦</span>
+                  SALON PROFILE
+                </p>
+                <h1 className="mt-2.5 break-words font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.02] tracking-[-0.04em] text-ink">
+                  {s.displayName}
+                </h1>
+                {s.description && (
+                  <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ash md:text-base">
+                    {s.description}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
               <span
                 role="img"
-                aria-label={`Rated ${rating.toFixed(1)} out of 5 from ${reviewCount} reviews`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-ink shadow-sm"
+                aria-label={`Rated ${rating.toFixed(1)} out of 5 from ${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e7d8c5] bg-[#fcf8f5] px-4 text-sm font-semibold text-ink"
               >
                 <Star width={16} height={16} className="text-[#b8792b]" />
                 <span>{rating.toFixed(1)}</span>
-                <span className="font-normal text-ash">· {reviewCount} reviews</span>
+                <span className="font-normal text-ash">
+                  · {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+                </span>
               </span>
               <a
                 href="#services"
-                className="inline-flex min-h-11 items-center rounded-full border border-white/70 bg-white/10 px-5 text-sm font-medium backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-11 items-center rounded-full bg-[#211a16] px-5 text-sm font-medium text-white transition-colors hover:bg-[#754a28] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 Explore services
               </a>
