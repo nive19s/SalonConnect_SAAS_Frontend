@@ -24,7 +24,8 @@ on macOS/Linux; see the backend README). Without it, the public marketplace stil
 | Register, log in, log out, session restore, `/me` | **Real API** |
 | Salon registration, business details, branches | **Real API** |
 | Service categories, services, branch offerings and prices | **Real API** |
-| Salon members, invitations, invitation acceptance | **Real API**; invitation links must be shared manually |
+| Verify email, forgot and reset password | **Real API** |
+| Salon members, invitations, invitation acceptance | **Real API**; the API emails the invitation link |
 | Platform salon review actions | **Real API**; requires `PLATFORM_ADMIN` |
 | Marketplace, salon pages, booking flow, my appointments | Mock (`src/mocks/marketplaceApi.ts`) until public discovery and booking APIs ship |
 | Calendar, appointments, beautician schedules, reports and customer administration | Placeholder; backend APIs are not available yet |
@@ -37,6 +38,7 @@ See `docs/BACKEND_GAPS.md` for what the backend still needs.
 |---|---|---|
 | `/` `/salons` `/salons/:id` `/salons/:id/book` | everyone | Public site and booking |
 | `/login` `/register` `/forgot-password` | everyone | Auth |
+| `/verify-email` `/reset-password` | everyone | Where the links in account emails open |
 | `/accept-invitation` | signed in | Accept a salon membership invitation |
 | `/register-salon` | everyone | Salon registration wizard (saves a draft) |
 | `/dashboard` | signed in | Role-aware dashboard entry; lets members choose a salon |

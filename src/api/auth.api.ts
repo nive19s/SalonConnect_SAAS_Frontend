@@ -6,6 +6,15 @@ export const authApi = {
   login: (body: LoginRequest) => request<TokenResponse>('/api/v1/auth/login', { method: 'POST', body, auth: false }),
   logout: (refreshToken: string) =>
     request<void>('/api/v1/auth/logout', { method: 'POST', body: { refreshToken }, auth: false }),
+  verifyEmail: (token: string) =>
+    request<void>('/api/v1/auth/verify-email', { method: 'POST', body: { token }, auth: false }),
+  resendVerification: () => request<void>('/api/v1/me/email-verification', { method: 'POST' }),
+  /** Always succeeds, so it never tells whether the email has an account. */
+  forgotPassword: (email: string) =>
+    request<void>('/api/v1/auth/password/forgot', { method: 'POST', body: { email }, auth: false }),
+  /** Signs out every session of the account. */
+  resetPassword: (token: string, newPassword: string) =>
+    request<void>('/api/v1/auth/password/reset', { method: 'POST', body: { token, newPassword }, auth: false }),
   me: () => request<MeResponse>('/api/v1/me'),
   uploadAvatar: (file: File) => {
     const body = new FormData();

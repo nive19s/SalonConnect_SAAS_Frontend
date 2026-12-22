@@ -10,6 +10,7 @@ import { Notice, SelectField, TextAreaField, TextField } from '@/components/ui/F
 import { Check } from '@/components/ui/Icons';
 import Spinner from '@/components/ui/Spinner';
 import { useAuth } from '@/features/auth/AuthProvider';
+import ResendVerification from '@/features/auth/ResendVerification';
 import LoginForm from '@/features/auth/LoginForm';
 import RegisterForm from '@/features/auth/RegisterForm';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -170,6 +171,12 @@ export default function RegisterSalonWizard() {
               ['Address', [draft.branch.addressLine1, draft.branch.addressLine2, draft.branch.city].filter(Boolean).join(', ')],
               ['Time zone', draft.branch.timezone],
             ]} />
+            {me && !me.emailVerified && (
+              <div className="space-y-4">
+                <Notice tone="info">Verify your email before you submit: open the link we sent to {me.email}.</Notice>
+                <ResendVerification />
+              </div>
+            )}
             <p className="text-sm text-ash">By submitting you confirm these details are correct. Your salon starts as “pending approval”.</p>
             <div className="flex gap-3">
               <Button variant="outline" size="lg" onClick={() => patch({ step: 2 })} disabled={submitting}>Back</Button>

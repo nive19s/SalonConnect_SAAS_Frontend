@@ -3,11 +3,11 @@ import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth.api';
 import { userMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { features } from '@/config/features';
 import Button from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Form';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { useAuth } from '@/features/auth/AuthProvider';
+import ResendVerification from '@/features/auth/ResendVerification';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -102,9 +102,10 @@ export default function ProfilePage() {
   return (
     <div className="max-w-2xl space-y-8">
       {!me.emailVerified && (
-        <Notice tone="info">
-          Your email is not verified.{!features.emailVerification && ' Email verification is not available yet.'}
-        </Notice>
+        <div className="space-y-4">
+          <Notice tone="info">Your email is not verified. Open the link we sent to {me.email}.</Notice>
+          <ResendVerification />
+        </div>
       )}
 
       <section aria-labelledby="profile-picture-heading" className="space-y-4 border-t border-line pt-6">

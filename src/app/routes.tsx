@@ -16,6 +16,7 @@ const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const PasswordPage = lazy(() => import('@/pages/PasswordPage'));
+const VerifyEmailPage = lazy(() => import('@/pages/VerifyEmailPage'));
 const RegisterSalonPage = lazy(() => import('@/pages/RegisterSalonPage'));
 const AcceptInvitationPage = lazy(() => import('@/features/auth/AcceptInvitationPage'));
 const DashboardEntryPage = lazy(() => import('@/features/dashboard/DashboardEntryPage'));
@@ -72,6 +73,7 @@ export default function AppRoutes() {
           <Route path="register" element={<RegisterPage />} />
           <Route path="forgot-password" element={<PasswordPage mode="forgot" />} />
           <Route path="reset-password" element={<PasswordPage mode="reset" />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="register-salon" element={<RegisterSalonPage />} />
           <Route path="accept-invitation" element={<RequireAuth><AcceptInvitationPage /></RequireAuth>} />
           <Route path="dashboard" element={<RequireAuth><DashboardEntryPage /></RequireAuth>} />
