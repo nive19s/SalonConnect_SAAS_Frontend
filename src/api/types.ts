@@ -188,10 +188,84 @@ export interface PublicAvailabilitySlot {
 export interface PublicSalonReview {
   id: string;
   customerName: string;
+  customerAvatarUrl?: string | null;
   rating: number;
-  createdAt: string;
+  staffRating?: number | null;
+  branchName?: string | null;
   serviceName?: string | null;
+  staffName?: string | null;
   comment: string;
+  createdAt: string;
+}
+
+export type ReviewStatus = 'PUBLISHED' | 'HIDDEN';
+export type ReviewReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+
+export interface CreateReviewRequest {
+  salonRating: number;
+  staffRating?: number;
+  comment: string;
+}
+
+export interface ReviewRecord {
+  id: string;
+  bookingId: string;
+  salonBusinessId: string;
+  branchId: string;
+  customerName: string;
+  customerAvatarUrl: string | null;
+  branchName: string;
+  serviceName: string;
+  staffName: string;
+  salonRating: number;
+  staffRating: number | null;
+  comment: string;
+  status: ReviewStatus;
+  createdAt: string;
+}
+
+export interface BookingReviewState {
+  eligible: boolean;
+  ineligibleReason: string | null;
+  review: ReviewRecord | null;
+}
+
+export interface ReviewReportResponse {
+  id: string;
+  reviewId: string;
+  status: ReviewReportStatus;
+  createdAt: string;
+}
+
+export interface ModerationReportItem {
+  id: string;
+  reporterUserId: string;
+  reason: string;
+  status: ReviewReportStatus;
+  resolutionNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface ModerationReviewItem {
+  id: string;
+  bookingId: string;
+  salonBusinessId: string;
+  branchId: string;
+  branchName: string;
+  serviceName: string;
+  staffName: string;
+  customerName: string;
+  customerAvatarUrl: string | null;
+  rating: number;
+  staffRating: number | null;
+  comment: string;
+  status: ReviewStatus;
+  moderationReason: string | null;
+  moderatedAt: string | null;
+  createdAt: string;
+  openReportCount: number;
+  reports: ModerationReportItem[];
 }
 
 export interface PageResponse<T> {

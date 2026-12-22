@@ -11,7 +11,7 @@ export interface SalonSearchParams {
   query?: string;
   city?: string;
   service?: string;
-  sort?: 'name-asc' | 'name-desc';
+  sort?: 'name-asc' | 'name-desc' | 'rating-desc';
   page?: number;
   size?: number;
 }

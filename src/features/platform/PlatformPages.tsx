@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { platformApi } from '@/api/platform.api';
 import { bookingsApi } from '@/api/bookings.api';
+import { reviewsApi } from '@/api/reviews.api';
 import { userMessage } from '@/api/errors';
-import type { SalonBusiness, SalonBusinessStatus } from '@/api/types';
+import type { ReviewStatus, SalonBusiness, SalonBusinessStatus } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextAreaField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import PortalLayout from '@/components/portal/PortalLayout';
 import ComingSoon from '@/components/portal/ComingSoon';
+import UserAvatar from '@/components/ui/UserAvatar';
+import { Star } from '@/components/ui/Icons';
 
 const REVIEW_STATUSES: SalonBusinessStatus[] = [
   'PENDING_APPROVAL', 'CHANGES_REQUESTED', 'ACTIVE', 'REJECTED', 'SUSPENDED', 'DEACTIVATED',
@@ -40,6 +43,7 @@ export const PlatformLayout = () => (
     nav={[
       { label: 'Overview', to: '/platform', end: true },
       { label: 'Salons', to: '/platform/salons' },
+      { label: 'Reviews', to: '/platform/reviews' },
       { label: 'Customers', to: '/platform/customers' },
       { label: 'Reports', to: '/platform/reports' },
     ]}
@@ -172,4 +176,187 @@ export const PlatformCustomers = () => (
 export const PlatformReports = () => (
   <ComingSoon title="Reports" description="Platform-wide numbers." needs="the reports module" planned={['Bookings and revenue', 'Salon sign-ups and approvals']} />
 );
+
+type ReviewFilter = 'REPORTED' | 'ALL' | 'PUBLISHED' | 'HIDDEN';
+
+export function PlatformReviews() {
+  const [filter, setFilter] = useState<ReviewFilter>('REPORTED');
+  const [page, setPage] = useState(0);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const statusParam: ReviewStatus | undefined = filter === 'PUBLISHED' || filter === 'HIDDEN' ? filter : undefined;
+  const reportedOnly = filter === 'REPORTED';
+
+  const reviewsQuery = useQuery({
+    queryKey: ['platform-reviews', filter, page],
+    queryFn: () => reviewsApi.listForPlatform({ status: statusParam, reportedOnly, page, size: 20 }),
+  });
+
+  const moderate = useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: 'hide' | 'restore'; reason: string }) =>
+      action === 'hide' ? reviewsApi.hideReview(id, reason) : reviewsApi.restoreReview(id, reason),
+    onSuccess: async (_res, vars) => {
+      setReasons((prev) => ({ ...prev, [vars.id]: '' }));
+      setError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['platform-reviews'] }),
+        queryClient.invalidateQueries({ queryKey: ['marketplace'] }),
+      ]);
+    },
+    onError: (reason) => setError(userMessage(reason, 'Could not update review moderation status.')),
+  });
+
+  const dismiss = useMutation({
+    mutationFn: ({ reportId, reason }: { reportId: string; reason: string }) =>
+      reviewsApi.dismissReport(reportId, reason),
+    onSuccess: async () => {
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['platform-reviews'] });
+    },
+    onError: (reason) => setError(userMessage(reason, 'Could not dismiss review report.')),
+  });
+
+  return (
+    <div className="max-w-4xl space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl">Review moderation</h1>
+          <p className="mt-2 text-ash">Inspect reported reviews and hide or restore public listings.</p>
+        </div>
+        <SelectField
+          label="Filter"
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value as ReviewFilter);
+            setPage(0);
+          }}
+        >
+          <option value="REPORTED">Open reports</option>
+          <option value="ALL">All reviews</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="HIDDEN">Hidden</option>
+        </SelectField>
+      </header>
+
+      {error && <Notice>{error}</Notice>}
+      {reviewsQuery.isLoading && <Spinner label="Loading reviews" />}
+      {reviewsQuery.isError && <Notice>{userMessage(reviewsQuery.error, 'Could not load reviews.')}</Notice>}
+      {!reviewsQuery.isLoading && (reviewsQuery.data?.items.length ?? 0) === 0 && (
+        <Notice tone="info">No reviews match this filter.</Notice>
+      )}
+
+      <ul className="space-y-5">
+        {reviewsQuery.data?.items.map((item) => {
+          const reason = reasons[item.id] ?? '';
+          const openReports = item.reports.filter((rep) => rep.status === 'OPEN');
+          return (
+            <li key={item.id} className="space-y-4 border border-line bg-paper p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <UserAvatar
+                    fullName={item.customerName}
+                    avatarUrl={item.customerAvatarUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-display text-2xl">{item.serviceName}</h2>
+                    <p className="mt-1 text-xs text-ash">
+                      {item.customerName} · {item.branchName} · with {item.staffName}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right text-xs text-ash">
+                  <p className="flex items-center justify-end gap-1 text-sm font-medium text-ink">
+                    <Star width={14} height={14} className="text-[#b8792b]" />
+                    <span>{item.rating} / 5</span>
+                    {item.staffRating !== null && <span>· Staff {item.staffRating} / 5</span>}
+                  </p>
+                  <p className="mt-1">
+                    {item.status} · {item.openReportCount} open {item.openReportCount === 1 ? 'report' : 'reports'}
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-sm leading-relaxed">{item.comment}</p>
+              {item.moderationReason && (
+                <p className="text-xs text-ash">Last moderation note: {item.moderationReason}</p>
+              )}
+
+              {openReports.length > 0 && (
+                <div className="space-y-2 border-t border-line pt-3">
+                  <p className="text-xs font-medium text-ash">Open reports</p>
+                  <ul className="space-y-2 text-sm">
+                    {openReports.map((rep) => (
+                      <li key={rep.id} className="flex flex-wrap items-center justify-between gap-2 bg-bone px-3 py-2">
+                        <span>{rep.reason}</span>
+                        <Button
+                          size="md"
+                          variant="outline"
+                          disabled={dismiss.isPending}
+                          onClick={() => dismiss.mutate({
+                            reportId: rep.id,
+                            reason: reason.trim() || 'Dismissed after moderation review.',
+                          })}
+                        >
+                          Dismiss report
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="space-y-3 border-t border-line pt-4">
+                <TextAreaField
+                  label="Moderation reason (required to hide or restore)"
+                  maxLength={500}
+                  value={reason}
+                  onChange={(e) => setReasons((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                />
+                <div className="flex flex-wrap gap-3">
+                  {item.status === 'PUBLISHED' ? (
+                    <Button
+                      variant="outline"
+                      disabled={!reason.trim() || moderate.isPending}
+                      onClick={() => moderate.mutate({ id: item.id, action: 'hide', reason: reason.trim() })}
+                    >
+                      {moderate.isPending ? 'Saving…' : 'Hide review'}
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={!reason.trim() || moderate.isPending}
+                      onClick={() => moderate.mutate({ id: item.id, action: 'restore', reason: reason.trim() })}
+                    >
+                      {moderate.isPending ? 'Saving…' : 'Restore review'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {reviewsQuery.data && reviewsQuery.data.totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <Button variant="outline" disabled={page === 0 || reviewsQuery.isFetching} onClick={() => setPage((p) => p - 1)}>
+            Previous
+          </Button>
+          <span className="text-sm text-ash">
+            Page {reviewsQuery.data.page + 1} of {reviewsQuery.data.totalPages}
+          </span>
+          <Button
+            variant="outline"
+            disabled={page + 1 >= reviewsQuery.data.totalPages || reviewsQuery.isFetching}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 

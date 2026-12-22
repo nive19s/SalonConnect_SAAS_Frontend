@@ -1,13 +1,18 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { apiAssetUrl } from '@/api/client';
+import { userMessage } from '@/api/errors';
 import { marketplaceApi } from '@/api/marketplace.api';
+import { reviewsApi } from '@/api/reviews.api';
 import type { PublicService } from '@/api/types';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import Container from '@/components/ui/Container';
 import Button from '@/components/ui/Button';
+import { Notice, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import UserAvatar from '@/components/ui/UserAvatar';
 import { Star } from '@/components/ui/Icons';
 import { formatDuration, formatPrice } from '@/lib/format';
 
@@ -53,6 +58,24 @@ function SalonPhoto({ imageUrl, alt, label, priority = false }: SalonPhotoProps)
 
 export default function SalonDetail() {
   const { salonId = '' } = useParams();
+  const { status: authStatus } = useAuth();
+  const [reportingReviewId, setReportingReviewId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState('');
+  const [reportMessage, setReportMessage] = useState<{ reviewId: string; text: string; isError: boolean } | null>(null);
+
+  const report = useMutation({
+    mutationFn: ({ reviewId, reason }: { reviewId: string; reason: string }) =>
+      reviewsApi.reportReview(reviewId, reason),
+    onSuccess: (_data, variables) => {
+      setReportingReviewId(null);
+      setReportReason('');
+      setReportMessage({ reviewId: variables.reviewId, text: 'Report submitted for moderation review.', isError: false });
+    },
+    onError: (reason, variables) => {
+      setReportMessage({ reviewId: variables.reviewId, text: userMessage(reason, 'Could not submit report.'), isError: true });
+    },
+  });
+
   const salon = useQuery({
     queryKey: ['marketplace', 'salon', salonId],
     queryFn: ({ signal }) => marketplaceApi.getSalon(salonId, signal),
@@ -215,9 +238,13 @@ export default function SalonDetail() {
                 <span>out of 5</span>
               </p>
               <p className="mt-2 text-sm text-ash">
-                {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+                {reviewCount} verified {reviewCount === 1 ? 'review' : 'reviews'}
               </p>
-              {reviewCount === 0 && <p className="mt-1 text-xs text-ash">No ratings yet</p>}
+              <p className="mt-1 text-xs text-ash">
+                {reviewCount === 0
+                  ? 'No ratings yet'
+                  : 'Average of published reviews from completed bookings.'}
+              </p>
             </div>
             {reviews.length > 0 ? (
               <ul className="divide-y divide-[#f0e2d7]">
@@ -226,22 +253,79 @@ export default function SalonDetail() {
                   const formattedDate = Number.isNaN(date.getTime())
                     ? null
                     : new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(date);
+                  const meta = [review.serviceName, review.branchName, review.staffName ? `with ${review.staffName}` : null]
+                    .filter(Boolean)
+                    .join(' · ');
 
                   return (
                     <li key={review.id} className="py-5 first:pt-0 last:pb-0">
                       <article>
                         <header className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <h3 className="font-medium">{review.customerName}</h3>
-                            {review.serviceName && <p className="mt-1 text-xs text-ash">{review.serviceName}</p>}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <UserAvatar
+                              fullName={review.customerName}
+                              avatarUrl={review.customerAvatarUrl}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <h3 className="truncate font-medium">{review.customerName}</h3>
+                              {meta && <p className="mt-0.5 text-xs text-ash">{meta}</p>}
+                            </div>
                           </div>
                           {formattedDate && <time dateTime={review.createdAt} className="text-xs text-ash">{formattedDate}</time>}
                         </header>
-                        <p className="mt-3 flex items-center gap-2 text-sm font-medium">
-                          <Star width={14} height={14} className="text-[#b8792b]" />
-                          {review.rating.toFixed(1)} / 5
-                        </p>
+                        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-medium">
+                          <span className="flex items-center gap-1.5">
+                            <Star width={14} height={14} className="text-[#b8792b]" />
+                            {review.rating.toFixed(1)} / 5
+                          </span>
+                          {review.staffRating != null && (
+                            <span className="text-xs font-normal text-ash">
+                              Stylist rating: {review.staffRating.toFixed(1)} / 5
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-2 text-sm leading-relaxed text-ash">{review.comment}</p>
+                        {authStatus === 'authenticated' && (
+                          <div className="mt-3 space-y-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReportingReviewId((cur) => cur === review.id ? null : review.id);
+                                setReportReason('');
+                              }}
+                              className="text-xs text-ash underline underline-offset-2 hover:text-ink"
+                            >
+                              {reportingReviewId === review.id ? 'Cancel report' : 'Report review'}
+                            </button>
+                            {reportingReviewId === review.id && (
+                              <form
+                                onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                                  event.preventDefault();
+                                  if (!reportReason.trim()) return;
+                                  report.mutate({ reviewId: review.id, reason: reportReason.trim() });
+                                }}
+                                className="flex flex-wrap items-end gap-3 pt-1"
+                              >
+                                <div className="min-w-60 flex-1">
+                                  <TextField
+                                    label="Reason for report"
+                                    maxLength={500}
+                                    required
+                                    value={reportReason}
+                                    onChange={(e) => setReportReason(e.target.value)}
+                                  />
+                                </div>
+                                <Button type="submit" size="md" variant="outline" disabled={report.isPending || !reportReason.trim()}>
+                                  {report.isPending ? 'Sending…' : 'Send report'}
+                                </Button>
+                              </form>
+                            )}
+                            {reportMessage?.reviewId === review.id && (
+                              <Notice tone={reportMessage.isError ? 'error' : 'info'}>{reportMessage.text}</Notice>
+                            )}
+                          </div>
+                        )}
                       </article>
                     </li>
                   );

@@ -7,7 +7,7 @@ import Spinner from '@/components/ui/Spinner';
 import { categories } from '@/data/services';
 import SalonCard from './components/SalonCard';
 
-type SalonSort = 'name-asc' | 'name-desc';
+type SalonSort = 'name-asc' | 'name-desc' | 'rating-desc';
 
 interface SearchFilters {
   query: string;
@@ -18,11 +18,13 @@ interface SearchFilters {
 
 function readFilters(params: URLSearchParams): SearchFilters {
   const legacyCategory = categories.find((category) => category.id === params.get('category'));
+  const rawSort = params.get('sort');
+  const sort: SalonSort = rawSort === 'name-desc' || rawSort === 'rating-desc' ? rawSort : 'name-asc';
   return {
     query: params.get('query')?.trim() ?? '',
     city: params.get('city')?.trim() ?? '',
     service: params.get('service')?.trim() || legacyCategory?.name || '',
-    sort: params.get('sort') === 'name-desc' ? 'name-desc' : 'name-asc',
+    sort,
   };
 }
 
@@ -222,6 +224,7 @@ export default function SalonDirectory() {
                 >
                   <option value="name-asc">Name: A-Z</option>
                   <option value="name-desc">Name: Z-A</option>
+                  <option value="rating-desc">Highest rated</option>
                 </select>
                 <ChevronDownIcon />
               </label>

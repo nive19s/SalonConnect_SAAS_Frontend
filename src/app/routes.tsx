@@ -29,6 +29,7 @@ const AppointmentDetailPage = named(accountPages, 'AppointmentDetailPage');
 const SalonAdminLayout = lazy(() => import('@/features/salon-admin/SalonAdminLayout'));
 const DashboardPage = lazy(() => import('@/features/salon-admin/DashboardPage'));
 const BranchesPage = lazy(() => import('@/features/salon-admin/BranchesPage'));
+const ReviewsPage = lazy(() => import('@/features/salon-admin/ReviewsPage'));
 const SettingsPage = lazy(() => import('@/features/salon-admin/SettingsPage'));
 const adminPlaceholders = () => import('@/features/salon-admin/placeholders');
 const CalendarPage = named(adminPlaceholders, 'CalendarPage');
@@ -47,6 +48,7 @@ const platformPages = () => import('@/features/platform/PlatformPages');
 const PlatformLayout = named(platformPages, 'PlatformLayout');
 const PlatformOverview = named(platformPages, 'PlatformOverview');
 const PlatformSalons = named(platformPages, 'PlatformSalons');
+const PlatformReviews = named(platformPages, 'PlatformReviews');
 const PlatformCustomers = named(platformPages, 'PlatformCustomers');
 const PlatformReports = named(platformPages, 'PlatformReports');
 
@@ -99,6 +101,7 @@ export default function AppRoutes() {
           <Route path="services" element={<ServicesPage />} />
           <Route path="schedule" element={<RequireSalonMember roles={['OWNER', 'MANAGER']}><SchedulePage /></RequireSalonMember>} />
           <Route path="branches" element={<BranchesPage />} />
+          <Route path="reviews" element={<ReviewsPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         <Route path="salon-admin/*" element={<LegacyPortalRedirect from="/salon-admin" to="/salon" />} />
@@ -121,6 +124,7 @@ export default function AppRoutes() {
         <Route path="platform" element={<RequirePlatformRole roles={['PLATFORM_ADMIN']}><PlatformLayout /></RequirePlatformRole>}>
           <Route index element={<PlatformOverview />} />
           <Route path="salons" element={<PlatformSalons />} />
+          <Route path="reviews" element={<PlatformReviews />} />
           <Route path="customers" element={<PlatformCustomers />} />
           <Route path="reports" element={<PlatformReports />} />
         </Route>

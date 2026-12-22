@@ -1,14 +1,20 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingsApi } from '@/api/bookings.api';
+import { newIdempotencyKey } from '@/api/client';
 import { userMessage } from '@/api/errors';
+import { reviewsApi } from '@/api/reviews.api';
 import type { BookingStatus } from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { formatBookingDate, formatDuration, formatPrice, formatSlotTime } from '@/lib/format';
 import Button from '@/components/ui/Button';
-import { Notice } from '@/components/ui/Form';
+import { Notice, TextAreaField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import StarRatingInput from '@/components/ui/StarRatingInput';
+import UserAvatar from '@/components/ui/UserAvatar';
+import { Star } from '@/components/ui/Icons';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
 
 function statusLabel(status: BookingStatus): string {
@@ -28,16 +34,52 @@ function statusLabel(status: BookingStatus): string {
 export default function AppointmentDetailPage() {
   useDocumentTitle('Appointment');
   const { bookingId = '' } = useParams();
+  const { me } = useAuth();
   const queryClient = useQueryClient();
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [showReschedule, setShowReschedule] = useState(false);
   const [rescheduleStartsAt, setRescheduleStartsAt] = useState<string | null>(null);
+  const [salonRating, setSalonRating] = useState<number | null>(null);
+  const [staffRating, setStaffRating] = useState<number | null>(null);
+  const [comment, setComment] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewIdempotencyKey, setReviewIdempotencyKey] = useState(() => newIdempotencyKey());
 
   const { data: a, isLoading, isError } = useQuery({
     queryKey: ['my-booking', bookingId],
     queryFn: () => bookingsApi.getMine(bookingId),
     enabled: !!bookingId,
+  });
+
+  const reviewQuery = useQuery({
+    queryKey: ['my-booking-review', bookingId],
+    queryFn: () => reviewsApi.getBookingReviewState(bookingId),
+    enabled: !!bookingId && a?.status === 'COMPLETED',
+  });
+
+  const submitReview = useMutation({
+    mutationFn: () => reviewsApi.submitBookingReview(
+      bookingId,
+      {
+        salonRating: salonRating!,
+        ...(staffRating ? { staffRating } : {}),
+        comment: comment.trim(),
+      },
+      reviewIdempotencyKey,
+    ),
+    onSuccess: async () => {
+      setReviewError(null);
+      setSalonRating(null);
+      setStaffRating(null);
+      setComment('');
+      setReviewIdempotencyKey(newIdempotencyKey());
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-booking-review', bookingId] }),
+        queryClient.invalidateQueries({ queryKey: ['marketplace'] }),
+      ]);
+    },
+    onError: (reason) => setReviewError(userMessage(reason, 'We could not submit your review.')),
   });
 
   const cancel = useMutation({
@@ -167,6 +209,92 @@ export default function AppointmentDetailPage() {
               {reschedule.isPending ? 'Rescheduling…' : 'Confirm reschedule'}
             </Button>
           </div>
+        </section>
+      )}
+
+      {a.status === 'COMPLETED' && (
+        <section aria-labelledby="review-section-heading" className="space-y-4 border-t border-line pt-6">
+          <h3 id="review-section-heading" className="font-display text-2xl">Rate &amp; review your visit</h3>
+          {reviewQuery.isLoading && <Spinner label="Checking review status" />}
+          {reviewQuery.isError && <Notice>{userMessage(reviewQuery.error, 'Could not load review details.')}</Notice>}
+          {reviewQuery.data?.review ? (
+            <div className="space-y-3 border border-line bg-paper p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div className="flex min-w-0 items-center gap-3">
+                  <UserAvatar
+                    fullName={reviewQuery.data.review.customerName}
+                    avatarUrl={reviewQuery.data.review.customerAvatarUrl ?? me?.avatarUrl}
+                    size="sm"
+                  />
+                  <div>
+                    <p className="font-medium">{reviewQuery.data.review.customerName}</p>
+                    <p className="flex items-center gap-2 text-xs text-ash">
+                      <Star width={14} height={14} className="text-[#b8792b]" />
+                      <span>Salon: {reviewQuery.data.review.salonRating} / 5</span>
+                      {reviewQuery.data.review.staffRating !== null && (
+                        <span>· {a.staffName}: {reviewQuery.data.review.staffRating} / 5</span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs text-ash">
+                  {new Date(reviewQuery.data.review.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+              <p className="text-sm leading-relaxed">{reviewQuery.data.review.comment}</p>
+              {reviewQuery.data.review.status === 'HIDDEN' && (
+                <Notice tone="info">This review has been hidden by platform moderation.</Notice>
+              )}
+            </div>
+          ) : reviewQuery.data?.eligible ? (
+            <form
+              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                event.preventDefault();
+                setReviewError(null);
+                if (!salonRating) {
+                  setReviewError('Choose a star rating for the salon.');
+                  return;
+                }
+                if (!comment.trim()) {
+                  setReviewError('Write a short comment about your visit.');
+                  return;
+                }
+                submitReview.mutate();
+              }}
+              className="space-y-5 border border-line bg-paper p-5"
+            >
+              {reviewError && <Notice>{reviewError}</Notice>}
+              <StarRatingInput
+                label={`How was ${a.salonName} (${a.branchName})?`}
+                value={salonRating}
+                onChange={setSalonRating}
+                required
+                disabled={submitReview.isPending}
+              />
+              <StarRatingInput
+                label={`How was ${a.staffName}? (optional)`}
+                value={staffRating}
+                onChange={setStaffRating}
+                optional
+                disabled={submitReview.isPending}
+              />
+              <TextAreaField
+                label="Your review"
+                name="comment"
+                maxLength={1500}
+                required
+                hint="Share what went well or what could be better (up to 1500 characters)."
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                disabled={submitReview.isPending}
+              />
+              <Button type="submit" disabled={submitReview.isPending}>
+                {submitReview.isPending ? 'Submitting…' : 'Submit review'}
+              </Button>
+            </form>
+          ) : reviewQuery.data?.ineligibleReason ? (
+            <Notice tone="info">{reviewQuery.data.ineligibleReason}</Notice>
+          ) : null}
         </section>
       )}
 
