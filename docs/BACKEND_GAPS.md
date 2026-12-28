@@ -13,7 +13,9 @@ Reviewed against the current backend API inventory.
 - Public search by salon/area, city, or service; published salon profiles and branch service menus.
 - Public availability endpoint and customer booking creation (Pay at salon) with idempotency/conflict handling.
 - Customer booking history/detail/cancel (`/api/v1/me/bookings`).
-- Salon booking management APIs/UI (list/detail by salon, status actions, reschedule) and staff assigned-bookings view.
+- Salon booking management APIs/UI (list/detail by salon, status actions, reschedule, walk-ins) and staff assigned-bookings view with status actions.
+- Booking rules per branch: confirming bookings automatically or by hand, how long a request waits, and until when customers can cancel or move.
+- Booking requests: the salon confirms or rejects them, and customers see the deadline and when a request ended.
 - Staff time off for whole days or part of a day.
 - Keeping, moving or cancelling the bookings that a change breaks: opening hours, special days, staff hours, time off, services and who does them (`useBookingClash`).
 - Branch publication controls for salon managers; only approved salons and active published branches are public.
@@ -24,7 +26,7 @@ The backend emails account links, invitations, salon decisions and booking messa
 
 ## Remaining work, in priority order
 
-1. **Booking operations polish:** richer calendar UX (drag/drop), staff-side status actions, and admin walk-in booking creation.
+1. **Booking operations polish:** richer calendar UX (drag/drop). The calendar shows at most 100 bookings, because the API returns no more per page.
 2. **Manager stylist assignment:** expose existing branch-specific staff/service eligibility APIs in the salon management UI where still missing.
 3. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
 4. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.

@@ -1,5 +1,7 @@
 import { request } from './client';
-import type { BookingRecord, BookingStatus, CreateBookingRequest, CreateSalonBookingRequest, PageResponse } from './types';
+import type { BookingPolicy, BookingRecord, BookingStatus, CreateBookingRequest, CreateSalonBookingRequest, PageResponse } from './types';
+
+export type SalonBookingAction = 'confirm' | 'reject' | 'check-in' | 'start' | 'complete' | 'no-show' | 'cancel';
 
 export interface SalonBookingFilters {
   branchId?: string;
@@ -24,7 +26,13 @@ function qs(filters: SalonBookingFilters = {}) {
   return v ? `?${v}` : '';
 }
 
+const policyPath = (salonId: string, branchId: string) =>
+  `/api/v1/salon-businesses/${encodeURIComponent(salonId)}/branches/${encodeURIComponent(branchId)}/booking-policy`;
+
 export const bookingsApi = {
+  getPolicy: (salonId: string, branchId: string) => request<BookingPolicy>(policyPath(salonId, branchId)),
+  savePolicy: (salonId: string, branchId: string, body: Omit<BookingPolicy, 'branchId'>) =>
+    request<BookingPolicy>(policyPath(salonId, branchId), { method: 'PUT', body }),
   create: (body: CreateBookingRequest, idempotencyKey: string) =>
     request<BookingRecord>('/api/v1/bookings', { method: 'POST', body, idempotencyKey }),
   listMine: () => request<BookingRecord[]>('/api/v1/me/bookings'),
@@ -42,7 +50,7 @@ export const bookingsApi = {
     request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings${qs(filters)}`),
   getForSalon: (salonId: string, bookingId: string) =>
     request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}`),
-  action: (salonId: string, bookingId: string, action: 'check-in' | 'start' | 'complete' | 'no-show' | 'reject' | 'cancel', reason?: string) =>
+  action: (salonId: string, bookingId: string, action: SalonBookingAction, reason?: string) =>
     request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}/${action}`, {
       method: 'POST', body: reason ? { reason } : {}, idempotencyKey: crypto.randomUUID(),
     }),

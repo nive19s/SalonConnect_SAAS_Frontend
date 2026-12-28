@@ -14,6 +14,7 @@ import { Notice, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { Star } from '@/components/ui/Icons';
+import { changeRule, confirmRule } from '@/lib/bookingRules';
 import { formatDuration, formatPrice } from '@/lib/format';
 
 interface SalonPhotoProps {
@@ -240,6 +241,10 @@ export default function SalonDetail() {
                         </a>
                       )}
                     </header>
+
+                    <p className="mt-5 text-sm text-ash">
+                      {confirmRule(branch.bookingRules)} {changeRule(branch.bookingRules)}
+                    </p>
 
                     <h4 className="mb-4 mt-6 text-sm font-semibold">Available services</h4>
                     {branch.services.length === 0 ? (

@@ -171,7 +171,25 @@ export interface PublicBranch extends Omit<PublicBranchSummary, 'city' | 'addres
   countryCode: string;
   timezone: string;
   contactPhone: string | null;
+  bookingRules: PublicBookingRules;
   services: PublicService[];
+}
+
+export interface PublicBookingRules {
+  /** The salon answers each request; otherwise bookings are confirmed at once. */
+  confirmedByHand: boolean;
+  answerWithinMinutes: number;
+  /** How long before the start customers can still cancel or move online. */
+  changeCutoffMinutes: number;
+}
+
+export interface BookingPolicy {
+  branchId: string;
+  confirmationMode: 'AUTOMATIC' | 'MANUAL';
+  answerWithinMinutes: number;
+  changeCutoffMinutes: number;
+  /** Null while the branch uses the defaults. */
+  version: number | null;
 }
 
 export interface PublicService {
@@ -565,6 +583,10 @@ export interface BookingRecord {
   customerEmail: string | null;
   notes: string | null;
   createdAt: string;
+  /** When a request ends if the salon doesn't answer; null unless PENDING. */
+  expiresAt: string | null;
+  /** The last moment the customer can cancel or move it online once it is confirmed. */
+  changeableUntil: string;
   history: BookingStatusHistoryEntry[];
 }
 

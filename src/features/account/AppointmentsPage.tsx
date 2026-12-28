@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { bookingsApi } from '@/api/bookings.api';
 import type { BookingRecord, BookingStatus } from '@/api/types';
+import { statusLabel } from '@/lib/bookingStatus';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { formatBookingDate, formatPrice, formatSlotTime } from '@/lib/format';
 import { Notice } from '@/components/ui/Form';
@@ -9,20 +10,6 @@ import Spinner from '@/components/ui/Spinner';
 import Button from '@/components/ui/Button';
 
 const UPCOMING_STATUSES = new Set<BookingStatus>(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS']);
-
-function statusLabel(status: BookingStatus): string {
-  switch (status) {
-    case 'CONFIRMED': return 'Confirmed';
-    case 'PENDING': return 'Pending';
-    case 'CHECKED_IN': return 'Checked in';
-    case 'IN_PROGRESS': return 'In progress';
-    case 'COMPLETED': return 'Completed';
-    case 'CANCELLED': return 'Cancelled';
-    case 'REJECTED': return 'Rejected';
-    case 'EXPIRED': return 'Expired';
-    case 'NO_SHOW': return 'No show';
-  }
-}
 
 function isUpcoming(booking: BookingRecord): boolean {
   if (!UPCOMING_STATUSES.has(booking.status)) return false;
