@@ -12,7 +12,7 @@ export const STATUS_TEXT: Record<SalonBusinessStatus, { title: string; body: str
   CHANGES_REQUESTED: { title: 'Changes requested', body: 'Glamora asked for changes before approving your salon. Update your details, then send your salon for review again.' },
   ACTIVE: { title: 'Approved', body: 'Your salon is approved. Finish the setup checklist so customers can book.' },
   REJECTED: { title: 'Not approved', body: 'Glamora could not approve this salon. Please contact support if you have questions.' },
-  SUSPENDED: { title: 'Suspended', body: 'This salon is suspended and is not visible to customers. Please contact support.' },
+  SUSPENDED: { title: 'Suspended', body: 'Customers can\'t find this salon or make new bookings. Bookings you already have stay in place; cancel any you can\'t keep, so the customer knows. Please contact support.' },
   DEACTIVATED: { title: 'Deactivated', body: 'This salon is deactivated.' },
 };
 

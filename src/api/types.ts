@@ -614,6 +614,15 @@ export interface BookingDecisions {
   cancelReason?: string;
 }
 
+/** What suspending a salon affects. Numbers only: admins don't see who booked. */
+export interface UpcomingBookings {
+  bookings: number;
+  /** Those still waiting for the salon's answer; included in `bookings`. */
+  requests: number;
+  firstAt: string | null;
+  lastAt: string | null;
+}
+
 export interface PlatformSalonPage {
   items: SalonBusiness[];
   page: number;

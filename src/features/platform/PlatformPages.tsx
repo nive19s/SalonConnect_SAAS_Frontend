@@ -11,6 +11,7 @@ import PortalLayout from '@/components/portal/PortalLayout';
 import ComingSoon from '@/components/portal/ComingSoon';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { Star } from '@/components/ui/Icons';
+import SuspendSalon from './SuspendSalon';
 
 const REVIEW_STATUSES: SalonBusinessStatus[] = [
   'PENDING_APPROVAL', 'CHANGES_REQUESTED', 'ACTIVE', 'REJECTED', 'SUSPENDED', 'DEACTIVATED',
@@ -57,17 +58,18 @@ export function PlatformSalons() {
   const [page, setPage] = useState(0);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [suspending, setSuspending] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const salonsQuery = useQuery({
     queryKey: ['platform-salons', status, page],
     queryFn: () => platformApi.listSalons(status, page, 20),
   });
   const review = useMutation({
-    // The API refuses to suspend a salon with upcoming bookings and says so.
     mutationFn: ({ salon, action, reason }: { salon: SalonBusiness; action: ReviewAction; reason: string }) =>
       decide(salon, action, reason),
     onSuccess: async (_salon, variables) => {
       setReasons((values) => ({ ...values, [variables.salon.id]: '' }));
+      setSuspending(null);
       setError(null);
       await queryClient.invalidateQueries({ queryKey: ['platform-salons'] });
     },
@@ -91,7 +93,7 @@ export function PlatformSalons() {
         </div>
         <SelectField label="Status" value={status} onChange={(event) => {
           const selected = REVIEW_STATUSES.find((item) => item === event.target.value);
-          if (selected) { setStatus(selected); setPage(0); }
+          if (selected) { setStatus(selected); setPage(0); setSuspending(null); }
         }}>
           {REVIEW_STATUSES.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}
         </SelectField>
@@ -130,18 +132,27 @@ export function PlatformSalons() {
                     value={reason}
                     onChange={(event) => setReasons((values) => ({ ...values, [salon.id]: event.target.value }))}
                   />
-                  <div className="flex flex-wrap gap-3">
+                  {suspending === salon.id && (
+                    <SuspendSalon
+                      salon={salon}
+                      hasReason={!!reason.trim()}
+                      saving={review.isPending}
+                      onConfirm={() => review.mutate({ salon, action: 'suspend', reason: reason.trim() })}
+                      onBack={() => setSuspending(null)}
+                    />
+                  )}
+                  {suspending !== salon.id && <div className="flex flex-wrap gap-3">
                     {actions.map((action) => (
                       <Button
                         key={action}
                         variant={action === 'approve' || action === 'reinstate' ? 'primary' : 'outline'}
                         disabled={!reason.trim() || review.isPending}
-                        onClick={() => review.mutate({ salon, action, reason: reason.trim() })}
+                        onClick={() => (action === 'suspend' ? setSuspending(salon.id) : review.mutate({ salon, action, reason: reason.trim() }))}
                       >
                         {review.isPending ? 'Saving…' : ACTIONS[action]}
                       </Button>
                     ))}
-                  </div>
+                  </div>}
                 </div>
               )}
             </li>

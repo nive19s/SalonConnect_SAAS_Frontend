@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { PlatformSalonPage, SalonBusinessStatus, SalonBusiness } from './types';
+import type { PlatformSalonPage, SalonBusinessStatus, SalonBusiness, UpcomingBookings } from './types';
 
 export const platformApi = {
   listSalons: (status: SalonBusinessStatus, page = 0, size = 20) => {
@@ -10,6 +10,8 @@ export const platformApi = {
   approve: (salonId: string, reason: string, version: number) => decide(salonId, 'approve', reason, version),
   requestChanges: (salonId: string, reason: string) => decide(salonId, 'request-changes', reason),
   reject: (salonId: string, reason: string) => decide(salonId, 'reject', reason),
+  upcomingBookings: (salonId: string) =>
+    request<UpcomingBookings>(`/api/v1/platform/salon-businesses/${salonId}/upcoming-bookings`),
   suspend: (salonId: string, reason: string) => decide(salonId, 'suspend', reason),
   reinstate: (salonId: string, reason: string) => decide(salonId, 'reinstate', reason),
 };
