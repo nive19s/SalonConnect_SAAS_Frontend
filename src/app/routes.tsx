@@ -2,7 +2,7 @@ import { lazy, Suspense, type ComponentType } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import MainLayout from '@/components/layout/MainLayout';
 import Spinner from '@/components/ui/Spinner';
-import { RequireAuth, RequireCustomer, RequirePlatformRole, RequireSalonMember } from '@/features/auth/guards';
+import { RequireAuth, RequirePlatformRole, RequireSalonMember } from '@/features/auth/guards';
 import HomePage from '@/pages/HomePage';
 
 // Home is in the main bundle (first paint). Every other area is its own chunk.
@@ -79,8 +79,8 @@ export default function AppRoutes() {
           <Route path="dashboard" element={<RequireAuth><DashboardEntryPage /></RequireAuth>} />
           <Route path="account" element={<RequireAuth><AccountLayout /></RequireAuth>}>
             <Route index element={<ProfilePage />} />
-            <Route path="appointments" element={<RequireCustomer><AppointmentsPage /></RequireCustomer>} />
-            <Route path="appointments/:bookingId" element={<RequireCustomer><AppointmentDetailPage /></RequireCustomer>} />
+            <Route path="appointments" element={<AppointmentsPage />} />
+            <Route path="appointments/:bookingId" element={<AppointmentDetailPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

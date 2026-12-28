@@ -26,12 +26,6 @@ export function userRoleLabel(me: MeResponse, activeSalonId: string | null): str
   return 'Customer';
 }
 
-export function isCustomerAccount(me: MeResponse): boolean {
-  return me.roles.length === 1
-    && me.roles[0] === 'CUSTOMER'
-    && me.memberships.length === 0;
-}
-
 export function membershipRoleLabel(membership: MembershipView): string {
   return salonRoleLabel(membership.role, membership.staffTitle);
 }
