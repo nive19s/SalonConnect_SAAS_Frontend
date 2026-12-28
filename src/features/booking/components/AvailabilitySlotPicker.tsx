@@ -14,6 +14,8 @@ interface AvailabilitySlotPickerProps {
   staffUserId?: string | null;
   value?: string | null; // ISO startsAt currently selected
   onChange: (startsAt: string) => void;
+  /** Day shown first, YYYY-MM-DD. Today when omitted. */
+  initialDate?: string;
   disabled?: boolean;
   error?: string;
   hint?: string;
@@ -27,12 +29,13 @@ export function AvailabilitySlotPicker({
   staffUserId,
   value,
   onChange,
+  initialDate,
   disabled = false,
   error,
   hint,
   label = 'Choose date & time',
 }: AvailabilitySlotPickerProps) {
-  const [date, setDate] = useState(todayInZone());
+  const [date, setDate] = useState(initialDate ?? todayInZone());
   const [slots, setSlots] = useState<PublicAvailability['slots']>([]);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -105,7 +108,7 @@ export function AvailabilitySlotPicker({
         )}
 
         {slots.length > 0 && (
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 sm:grid-cols-4">
             {slots.map((slot) => {
               const active = isSelected(slot.startsAt);
               return (

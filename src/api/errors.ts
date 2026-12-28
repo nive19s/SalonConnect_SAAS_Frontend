@@ -1,4 +1,5 @@
 // Backend error contract: RFC 9457 problem details with a stable `code` (shared/error/ErrorCode.java).
+import type { AffectedBooking } from './types';
 
 export type ErrorCode =
   | 'VALIDATION_FAILED' | 'MALFORMED_REQUEST'
@@ -7,11 +8,11 @@ export type ErrorCode =
   | 'LINK_INVALID_OR_EXPIRED'
   | 'NOT_FOUND'
   | 'CONFLICT' | 'EMAIL_ALREADY_REGISTERED' | 'CONCURRENT_MODIFICATION'
-  | 'IDEMPOTENT_REQUEST_IN_PROGRESS' | 'SLOT_UNAVAILABLE'
+  | 'IDEMPOTENT_REQUEST_IN_PROGRESS' | 'SLOT_UNAVAILABLE' | 'BOOKINGS_AFFECTED'
   | 'IDEMPOTENCY_KEY_REUSED' | 'BUSINESS_RULE_VIOLATION' | 'INVALID_STATE_TRANSITION'
   | 'RATE_LIMITED' | 'INTERNAL_ERROR'
   // client-side only
-  | 'NETWORK_ERROR' | 'UNKNOWN';
+  | 'NETWORK_ERROR' | 'CHANGE_ABANDONED' | 'UNKNOWN';
 
 export interface FieldError {
   field: string;
@@ -25,6 +26,8 @@ export class ApiError extends Error {
     message: string,
     readonly correlationId?: string,
     readonly fieldErrors: FieldError[] = [],
+    /** With BOOKINGS_AFFECTED: the bookings that need a decision before the change can be saved. */
+    readonly affectedBookings: AffectedBooking[] = [],
   ) {
     super(message);
     this.name = 'ApiError';

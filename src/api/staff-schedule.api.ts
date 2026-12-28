@@ -1,5 +1,8 @@
 import { request } from './client';
 import type {
+  StaffProfile,
+  StaffTimeOff,
+  StaffTimeOffRequest,
   TeamStaffWorkingHours,
   TeamStaffWorkingHoursRequest,
 } from './types';
@@ -19,4 +22,12 @@ export const staffScheduleApi = {
       `${root(salonId)}/members/${staffUserId}/branches/${branchId}/working-hours`,
       { method: 'PUT', body },
     ),
+  listActiveProfiles: (salonId: string) => request<StaffProfile[]>(`${root(salonId)}?status=ACTIVE`),
+  /** Time off overlapping [from, to). */
+  listTimeOff: (salonId: string, staffId: string, from: string, to: string) =>
+    request<StaffTimeOff[]>(`${root(salonId)}/${staffId}/time-off?${new URLSearchParams({ from, to })}`),
+  addTimeOff: (salonId: string, staffId: string, body: StaffTimeOffRequest) =>
+    request<StaffTimeOff>(`${root(salonId)}/${staffId}/time-off`, { method: 'POST', body }),
+  deleteTimeOff: (salonId: string, staffId: string, timeOffId: string) =>
+    request<void>(`${root(salonId)}/${staffId}/time-off/${timeOffId}`, { method: 'DELETE' }),
 };

@@ -4,13 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { catalogueApi } from '@/api/catalogue.api';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
-import { userMessage } from '@/api/errors';
+import { isApiError, userMessage } from '@/api/errors';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { todayInZone } from '@/lib/dates';
 import { useActiveSalon } from './ActiveSalon';
+import { useBookingClash } from './useBookingClash';
 
 function toggleId(ids: string[], id: string, checked: boolean): string[] {
   if (checked) return ids.includes(id) ? ids : [...ids, id];
@@ -35,6 +36,7 @@ export default function StaffServicesPage() {
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
   const queryClient = useQueryClient();
+  const { guard, clashDialog } = useBookingClash(salonId);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [effectiveFrom, setEffectiveFrom] = useState(() => todayInZone());
   const [serviceDrafts, setServiceDrafts] = useState<Record<string, string[]>>({});
@@ -89,9 +91,11 @@ export default function StaffServicesPage() {
       const selected = new Set(command.selectedServiceIds);
       for (const serviceId of command.currentServiceIds) {
         if (!selected.has(serviceId)) {
-          await catalogueApi.removeStaffServiceEligibility(
-            salonId, command.branchId, command.userId, serviceId,
-          );
+          const service = offerings.find((offering) => offering.serviceId === serviceId)?.name ?? 'this service';
+          await guard(`${command.memberName} no longer does ${service}`, (bookingDecisions) =>
+            catalogueApi.removeStaffServiceEligibility(
+              salonId, command.branchId, command.userId, serviceId, bookingDecisions,
+            ));
         }
       }
       for (const serviceId of command.selectedServiceIds) {
@@ -122,7 +126,10 @@ export default function StaffServicesPage() {
         return next;
       });
       setNotice(null);
-      setError(`${userMessage(reason, 'We could not save these service assignments.')} Some changes may have been saved; review the refreshed list before trying again.`);
+      const message = userMessage(reason, 'We could not save these service assignments.');
+      setError(isApiError(reason) && reason.code === 'CHANGE_ABANDONED'
+        ? `${message} The list below shows what is saved.`
+        : `${message} Some changes may have been saved; review the refreshed list before trying again.`);
     },
     onSettled: async (_result, _reason, command) => {
       await queryClient.invalidateQueries({
@@ -296,6 +303,8 @@ export default function StaffServicesPage() {
           )}
         </>
       )}
+
+      {clashDialog}
     </div>
   );
 }

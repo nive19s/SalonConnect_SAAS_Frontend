@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { branchScheduleApi } from '@/api/branch-schedule.api';
-import { bookingsApi } from '@/api/bookings.api';
 import { salonApi } from '@/api/salon.api';
 import { staffScheduleApi } from '@/api/staff-schedule.api';
 import type {
@@ -20,6 +19,8 @@ import { maxAvailabilityDate, todayInZone, validateAvailabilityDate } from '@/li
 import { formatDayWithYear } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useActiveSalon } from './ActiveSalon';
+import TimeOffPanel from './TimeOffPanel';
+import { useBookingClash } from './useBookingClash';
 
 const WEEKDAYS: { value: WeekDay; label: string }[] = [
   { value: 'MONDAY', label: 'Monday' },
@@ -33,7 +34,7 @@ const WEEKDAYS: { value: WeekDay; label: string }[] = [
 
 const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60] as const;
 
-type ScheduleTab = 'branch' | 'staff' | 'special';
+type ScheduleTab = 'branch' | 'staff' | 'timeOff' | 'special';
 
 interface SaveBranchSchedule {
   branchId: string;
@@ -300,6 +301,7 @@ export default function SchedulePage() {
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
   const queryClient = useQueryClient();
+  const { guard, clashDialog } = useBookingClash(salonId);
   const tabBaseId = useId();
   const tabRefs = useRef<Partial<Record<ScheduleTab, HTMLButtonElement | null>>>({});
   const [searchParams, setSearchParams] = useSearchParams();
@@ -376,11 +378,13 @@ export default function SchedulePage() {
   }, [salonId, branchId, selectedBranch?.timezone]);
 
   const saveBranchSchedule = useMutation({
-    mutationFn: (command: SaveBranchSchedule) => branchScheduleApi.saveSchedule(salonId, command.branchId, {
-      slotIntervalMinutes: command.slotIntervalMinutes,
-      openingHours: sortedRanges(command.openingHours),
-      version: command.version,
-    }),
+    mutationFn: (command: SaveBranchSchedule) => guard('Opening hours', (bookingDecisions) =>
+      branchScheduleApi.saveSchedule(salonId, command.branchId, {
+        slotIntervalMinutes: command.slotIntervalMinutes,
+        openingHours: sortedRanges(command.openingHours),
+        version: command.version,
+        bookingDecisions,
+      })),
     onSuccess: (saved) => {
       setBranchHoursDraft(null);
       setSlotIntervalDraft(null);
@@ -403,12 +407,11 @@ export default function SchedulePage() {
   });
 
   const saveStaffScheduleMutation = useMutation({
-    mutationFn: (command: SaveStaffSchedule) => staffScheduleApi.saveTeamWorkingHours(
-      salonId,
-      command.staffUserId,
-      command.branchId,
-      { ranges: sortedRanges(command.ranges) },
-    ),
+    mutationFn: (command: SaveStaffSchedule) => guard(`Working hours for ${command.fullName}`, (bookingDecisions) =>
+      staffScheduleApi.saveTeamWorkingHours(salonId, command.staffUserId, command.branchId, {
+        ranges: sortedRanges(command.ranges),
+        bookingDecisions,
+      })),
     onSuccess: (_saved, command) => {
       setStaffDrafts((current) => {
         const next = { ...current };
@@ -426,16 +429,20 @@ export default function SchedulePage() {
       await queryClient.invalidateQueries({
         queryKey: ['team-working-hours', salonId, command.branchId],
       });
+      // Saving someone's first hours creates their profile, which time off needs.
+      await queryClient.invalidateQueries({ queryKey: ['staff-profiles', salonId] });
     },
   });
 
   const saveSpecialDayMutation = useMutation({
     mutationFn: ({ date, closed, hours, note }: { date: string; closed: boolean; hours: DayTimeRange[]; note?: string }) =>
-      branchScheduleApi.setSpecialDay(salonId, branchId, date, {
-        closed,
-        hours: closed ? [] : hours,
-        note: note?.trim() || undefined,
-      }),
+      guard(`Special day ${formatDayWithYear(date)}`, (bookingDecisions) =>
+        branchScheduleApi.setSpecialDay(salonId, branchId, date, {
+          closed,
+          hours: closed ? [] : hours,
+          note: note?.trim() || undefined,
+          bookingDecisions,
+        })),
     onSuccess: async (saved) => {
       setError(null);
       setSpecialNote('');
@@ -449,7 +456,8 @@ export default function SchedulePage() {
   });
 
   const deleteSpecialDayMutation = useMutation({
-    mutationFn: (date: string) => branchScheduleApi.deleteSpecialDay(salonId, branchId, date),
+    mutationFn: (date: string) => guard(`Weekly hours on ${formatDayWithYear(date)}`, (bookingDecisions) =>
+      branchScheduleApi.removeSpecialDay(salonId, branchId, date, bookingDecisions)),
     onSuccess: async (_res, date) => {
       setError(null);
       setNotice(`${formatDayWithYear(date)} reverted to regular weekly hours.`);
@@ -461,7 +469,7 @@ export default function SchedulePage() {
     },
   });
 
-  const handleSaveBranchSchedule = async (
+  const handleSaveBranchSchedule = (
     event: React.FormEvent<HTMLFormElement>,
     openingHours: WorkingTimeRange[],
     slotIntervalMinutes: number,
@@ -472,22 +480,6 @@ export default function SchedulePage() {
     const validation = validateWeeklyRanges(openingHours, 'opening');
     if (validation) {
       setError(validation);
-      return;
-    }
-    // Phase 1 safety check: changing opening hours can invalidate upcoming bookings.
-    try {
-      const from = new Date();
-      const to = new Date();
-      to.setDate(to.getDate() + 30);
-      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString(), size: 10 });
-      const count = affected.totalItems;
-      if (count > 0) {
-        const names = affected.items.map((b) => `${b.reference} (${b.customerName}, ${new Date(b.startsAt).toLocaleString()})`).join('; ');
-        setError(`This branch has ${count} upcoming booking(s) in the next 30 days. Reschedule/cancel them before changing opening hours. Examples: ${names}`);
-        return;
-      }
-    } catch (reason) {
-      setError(userMessage(reason, 'Could not check affected bookings. Please try again.'));
       return;
     }
     saveBranchSchedule.mutate({
@@ -519,7 +511,7 @@ export default function SchedulePage() {
     });
   };
 
-  const handleSaveSpecialDay = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveSpecialDay = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -543,22 +535,6 @@ export default function SchedulePage() {
           return;
         }
       }
-    }
-    // Phase 1 safety check: warn if existing bookings are affected by this day change.
-    try {
-      const from = new Date(`${specialDate}T00:00:00`);
-      const to = new Date(`${specialDate}T23:59:59`);
-      const affected = await bookingsApi.affected(salonId, { branchId, from: from.toISOString(), to: to.toISOString(), size: 10 });
-      const count = affected.totalItems;
-      if (count > 0) {
-        const names = affected.items.map((b) => `${b.reference} (${b.customerName})`).join('; ');
-        setError(`This change affects ${count} existing booking(s) on that day. Reschedule/cancel them first. Examples: ${names}`);
-        return;
-      }
-    } catch (reason) {
-      // If the check fails, do not silently apply a risky schedule change.
-      setError(userMessage(reason, 'Could not check affected bookings. Please try again.'));
-      return;
     }
     saveSpecialDayMutation.mutate({
       date: specialDate,
@@ -591,6 +567,7 @@ export default function SchedulePage() {
       label: branchHasNoOpeningHours ? 'Branch opening hours (not set)' : 'Branch opening hours',
     },
     { id: 'staff', label: `Staff working hours (${schedules.length})` },
+    { id: 'timeOff', label: 'Time off' },
     { id: 'special', label: `Special days (${specialDays.length})` },
   ];
 
@@ -620,7 +597,7 @@ export default function SchedulePage() {
       <header>
         <h1 className="font-display text-4xl">Schedule</h1>
         <p className="mt-2 text-ash">
-          Set branch opening hours and each staff member&apos;s weekly working hours. Available booking times are the overlap of both in the branch&apos;s local timezone.
+          Set branch opening hours, each staff member&apos;s weekly working hours and time off. Customers can book when the branch is open and someone is working and not off, in the branch&apos;s local timezone.
         </p>
       </header>
 
@@ -896,7 +873,25 @@ export default function SchedulePage() {
                 </section>
               </div>
 
-              {/* Panel 3: Special days & closures */}
+              {/* Panel 3: Staff time off */}
+              <div
+                role="tabpanel"
+                aria-labelledby={`${tabBaseId}-timeOff-tab`}
+                hidden={activeTab !== 'timeOff'}
+                className="pt-6"
+              >
+                {selectedBranch && (
+                  <TimeOffPanel
+                    key={branchId}
+                    salonId={salonId}
+                    timeZone={selectedBranch.timezone}
+                    team={schedules}
+                    active={activeTab === 'timeOff'}
+                  />
+                )}
+              </div>
+
+              {/* Panel 4: Special days & closures */}
               <div
                 role="tabpanel"
                 aria-labelledby={`${tabBaseId}-special-tab`}
@@ -1011,7 +1006,11 @@ export default function SchedulePage() {
                             type="button"
                             variant="outline"
                             disabled={deleteSpecialDayMutation.isPending}
-                            onClick={() => deleteSpecialDayMutation.mutate(day.date)}
+                            onClick={() => {
+                              setError(null);
+                              setNotice(null);
+                              deleteSpecialDayMutation.mutate(day.date);
+                            }}
                           >
                             Revert to weekly hours
                           </Button>
@@ -1025,6 +1024,8 @@ export default function SchedulePage() {
           </>
         )
       )}
+
+      {clashDialog}
     </div>
   );
 }

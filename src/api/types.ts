@@ -356,6 +356,7 @@ export interface BranchOfferingRequest {
   offered: boolean;
   price?: number;
   durationMinutes?: number;
+  bookingDecisions?: BookingDecisions;
 }
 
 export interface SalonMember {
@@ -411,6 +412,7 @@ export interface StaffServiceEligibility {
 export interface StaffServiceEligibilityRequest {
   effectiveFrom: string;
   effectiveUntil?: string;
+  bookingDecisions?: BookingDecisions;
 }
 
 export type WeekDay =
@@ -438,6 +440,34 @@ export interface TeamStaffWorkingHours {
 
 export interface TeamStaffWorkingHoursRequest {
   ranges: WorkingTimeRange[];
+  bookingDecisions?: BookingDecisions;
+}
+
+/** Someone's bookable profile. `id` is the profile, `userId` the account. */
+export interface StaffProfile {
+  id: string;
+  displayName: string;
+  title: string | null;
+  userId: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+  branchIds: string[];
+}
+
+export interface StaffTimeOff {
+  id: string;
+  staffId: string;
+  startsAt: string;
+  endsAt: string;
+  /** Null when none was given, and when the caller may not see it. */
+  reason: string | null;
+}
+
+export interface StaffTimeOffRequest {
+  /** With offset, e.g. 2026-12-24T00:00:00+05:30. */
+  startsAt: string;
+  endsAt: string;
+  reason?: string;
+  bookingDecisions?: BookingDecisions;
 }
 
 export interface BranchSchedule {
@@ -452,6 +482,7 @@ export interface BranchScheduleRequest {
   slotIntervalMinutes: number;
   openingHours: WorkingTimeRange[];
   version: number | null;
+  bookingDecisions?: BookingDecisions;
 }
 
 export interface DayTimeRange {
@@ -470,6 +501,7 @@ export interface BranchSpecialDayRequest {
   closed: boolean;
   hours: DayTimeRange[];
   note?: string;
+  bookingDecisions?: BookingDecisions;
 }
 
 export type BookingStatus =
@@ -534,6 +566,30 @@ export interface BookingRecord {
   notes: string | null;
   createdAt: string;
   history: BookingStatusHistoryEntry[];
+}
+
+/** Why a booking no longer fits after a schedule change. */
+export type BookingProblem =
+  | 'SERVICE_NOT_OFFERED'
+  | 'STAFF_NOT_ELIGIBLE'
+  | 'OUTSIDE_WORKING_HOURS'
+  | 'STAFF_TIME_OFF'
+  | 'BRANCH_CLOSED';
+
+export interface AffectedBooking {
+  booking: BookingRecord;
+  problems: BookingProblem[];
+  decision: 'KEEP' | 'CANCEL' | null;
+  /** False for a guest who left no email: someone has to call them. */
+  reachableByEmail: boolean;
+}
+
+/** Sent with a change after the API answered BOOKINGS_AFFECTED. Move a booking first, then send the change. */
+export interface BookingDecisions {
+  keep: string[];
+  cancel: string[];
+  /** Required when `cancel` has bookings. The customers see it. */
+  cancelReason?: string;
 }
 
 export interface PlatformSalonPage {

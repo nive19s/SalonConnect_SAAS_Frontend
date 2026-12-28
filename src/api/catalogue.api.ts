@@ -1,5 +1,6 @@
 import { request } from './client';
 import type {
+  BookingDecisions,
   BranchOffering,
   BranchOfferingRequest,
   CreateSalonServiceRequest,
@@ -30,8 +31,8 @@ export const catalogueApi = {
     request<SalonService>(`${root(salonId)}/services`, { method: 'POST', body }),
   updateService: (salonId: string, serviceId: string, body: UpdateSalonServiceRequest) =>
     request<SalonService>(`${root(salonId)}/services/${serviceId}`, { method: 'PUT', body }),
-  deactivateService: (salonId: string, serviceId: string) =>
-    request<SalonService>(`${root(salonId)}/services/${serviceId}/deactivate`, { method: 'POST' }),
+  deactivateService: (salonId: string, serviceId: string, bookingDecisions?: BookingDecisions) =>
+    request<SalonService>(`${root(salonId)}/services/${serviceId}/deactivate`, { method: 'POST', body: bookingDecisions ?? {} }),
   activateService: (salonId: string, serviceId: string) =>
     request<SalonService>(`${root(salonId)}/services/${serviceId}/activate`, { method: 'POST' }),
   uploadServiceImage: (salonId: string, serviceId: string, file: File) => {
@@ -54,9 +55,11 @@ export const catalogueApi = {
       `${root(salonId)}/branches/${branchId}/staff/${staffUserId}/services/${serviceId}/eligibility`,
       { method: 'PUT', body },
     ),
-  removeStaffServiceEligibility: (salonId: string, branchId: string, staffUserId: string, serviceId: string) =>
+  removeStaffServiceEligibility: (
+    salonId: string, branchId: string, staffUserId: string, serviceId: string, bookingDecisions?: BookingDecisions,
+  ) =>
     request<void>(
-      `${root(salonId)}/branches/${branchId}/staff/${staffUserId}/services/${serviceId}/eligibility`,
-      { method: 'DELETE' },
+      `${root(salonId)}/branches/${branchId}/staff/${staffUserId}/services/${serviceId}/eligibility/remove`,
+      { method: 'POST', body: bookingDecisions ?? {} },
     ),
 };
