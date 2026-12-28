@@ -3,6 +3,7 @@ import { marketplaceApi } from '@/api/marketplace.api';
 import type { PublicAvailability } from '@/api/types';
 import { todayInZone, validateAvailabilityDate } from '@/lib/dates';
 import { formatSlotTime } from '@/lib/format';
+import { isApiError } from '@/api/errors';
 import Button from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
@@ -54,7 +55,10 @@ export function AvailabilitySlotPicker({
       );
       setSlots(data.slots ?? []);
     } catch (e: any) {
-      setFetchError(e?.message ?? 'Could not load available times.');
+      // 404: the salon is suspended or the branch is no longer public.
+      setFetchError(isApiError(e) && e.status === 404
+        ? "This salon can't take bookings online at the moment, so there are no times to pick."
+        : e?.message ?? 'Could not load available times.');
       setSlots([]);
     } finally {
       setLoading(false);

@@ -20,7 +20,7 @@ Reviewed against the current backend API inventory.
 - Keeping, moving or cancelling the bookings that a change breaks: opening hours, special days, staff hours, time off, services and who does them (`useBookingClash`).
 - Branch publication controls for salon managers; only approved salons and active published branches are public.
 - Salon member listing, invitations, invitation cancellation, membership revocation, and invitation acceptance.
-- Platform salon review queue and approve, request-changes, reject, suspend, and reinstate actions.
+- Platform salon review queue and approve, request-changes, reject, suspend, and reinstate actions. Suspending first shows how many upcoming bookings the salon has.
 
 The backend emails account links, invitations, salon decisions and booking messages (its README, section 4.10). With its local profile the invitation link is also shown to the salon admin.
 
