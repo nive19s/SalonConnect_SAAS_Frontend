@@ -12,7 +12,7 @@ Reviewed against the current backend API inventory.
 - Branch service offerings and pricing in the salon's default currency.
 - Public search by salon/area, city, or service; published salon profiles and branch service menus.
 - Public availability endpoint and customer booking creation (Pay at salon) with idempotency/conflict handling.
-- Customer booking history/detail/cancel (`/api/v1/me/bookings`).
+- Booking history/detail/cancel for everyone who books for themselves, also people in a salon team (`/api/v1/me/bookings`).
 - Salon booking management APIs/UI (list/detail by salon, status actions, reschedule, walk-ins) and staff assigned-bookings view with status actions.
 - Booking rules per branch: confirming bookings automatically or by hand, how long a request waits, and until when customers can cancel or move.
 - Booking requests: the salon confirms or rejects them, and customers see the deadline and when a request ended.

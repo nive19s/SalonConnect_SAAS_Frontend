@@ -5,7 +5,6 @@ import Spinner from '@/components/ui/Spinner';
 import Button from '@/components/ui/Button';
 import { useAuth } from './AuthProvider';
 import type { PlatformRole, SalonRole } from '@/api/types';
-import { isCustomerAccount } from '@/lib/identity';
 
 function Loading() {
   return <Container><Spinner label="Checking your session" /></Container>;
@@ -42,12 +41,6 @@ export function RequireSalonMember({ children, roles }: { children: ReactNode; r
       )}
     </RequireAuth>
   );
-}
-
-/** Customer accounts only. Parent routes should enforce authentication. */
-export function RequireCustomer({ children }: { children: ReactNode }) {
-  const { me } = useAuth();
-  return me && isCustomerAccount(me) ? <>{children}</> : <Navigate to="/account" replace />;
 }
 
 /**
