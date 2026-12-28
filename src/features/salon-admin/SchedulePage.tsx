@@ -19,6 +19,7 @@ import { maxAvailabilityDate, todayInZone, validateAvailabilityDate } from '@/li
 import { formatDayWithYear } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useActiveSalon } from './ActiveSalon';
+import BookingRulesPanel from './BookingRulesPanel';
 import TimeOffPanel from './TimeOffPanel';
 import { useBookingClash } from './useBookingClash';
 
@@ -34,7 +35,7 @@ const WEEKDAYS: { value: WeekDay; label: string }[] = [
 
 const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60] as const;
 
-type ScheduleTab = 'branch' | 'staff' | 'timeOff' | 'special';
+type ScheduleTab = 'branch' | 'staff' | 'timeOff' | 'special' | 'rules';
 
 interface SaveBranchSchedule {
   branchId: string;
@@ -569,6 +570,7 @@ export default function SchedulePage() {
     { id: 'staff', label: `Staff working hours (${schedules.length})` },
     { id: 'timeOff', label: 'Time off' },
     { id: 'special', label: `Special days (${specialDays.length})` },
+    { id: 'rules', label: 'Booking rules' },
   ];
 
   const activateTab = (tab: ScheduleTab, focusButton = false) => {
@@ -638,12 +640,12 @@ export default function SchedulePage() {
               </Notice>
             )}
 
-            {/* Single-row horizontally scrollable tabs so mobile users don't scroll past 3 full sections */}
+            {/* Tabs keep the page short on phones, where they wrap so that none is hidden past the edge */}
             <div>
               <div
                 role="tablist"
                 aria-label="Schedule sections"
-                className="flex flex-nowrap gap-1 overflow-x-auto border-b border-line"
+                className="flex flex-wrap gap-x-1 border-b border-line sm:flex-nowrap sm:overflow-x-auto"
               >
                 {tabs.map((tab, index) => {
                   const selected = activeTab === tab.id;
@@ -887,6 +889,23 @@ export default function SchedulePage() {
                     timeZone={selectedBranch.timezone}
                     team={schedules}
                     active={activeTab === 'timeOff'}
+                  />
+                )}
+              </div>
+
+              {/* Panel: How bookings are confirmed and changed */}
+              <div
+                role="tabpanel"
+                aria-labelledby={`${tabBaseId}-rules-tab`}
+                hidden={activeTab !== 'rules'}
+                className="pt-6"
+              >
+                {activeTab === 'rules' && (
+                  <BookingRulesPanel
+                    key={branchId}
+                    salonId={salonId}
+                    branchId={branchId}
+                    branchLabel={selectedBranchLabel}
                   />
                 )}
               </div>

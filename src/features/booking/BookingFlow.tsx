@@ -30,6 +30,7 @@ import {
   todayInZone,
   validateAvailabilityDate,
 } from '@/lib/dates';
+import { changeRule, confirmRule, formatMoment } from '@/lib/bookingRules';
 import { normalizePhone } from '@/lib/phone';
 import type { BookingDetails } from '@/types/domain';
 import Container from '@/components/ui/Container';
@@ -640,7 +641,7 @@ export default function BookingFlow() {
             </h1>
             <p className="mt-3 text-base leading-relaxed text-ash" role="status">
               {isPending
-                ? `Your request at ${confirmedBooking.salonName} has been received.`
+                ? `${confirmedBooking.salonName} has to confirm it first. We'll email you their answer.${confirmedBooking.expiresAt ? ` If they don't answer by ${formatMoment(confirmedBooking.expiresAt, confirmedBooking.branchTimezone)}, your request ends and you can pick another time.` : ''}`
                 : `Your appointment at ${confirmedBooking.salonName} is confirmed. Please pay ${formatPrice(confirmedBooking.price, confirmedBooking.currencyCode)} at the salon when you arrive.`}
             </p>
 
@@ -688,6 +689,7 @@ export default function BookingFlow() {
   }
 
   const heading = BOOKING_STEPS[step];
+  const rules = selectedOption?.branch.bookingRules;
 
   return (
     <div className="min-h-screen bg-[#fcf8f5]">
@@ -967,7 +969,7 @@ export default function BookingFlow() {
               </div>
             )}
 
-            {step === 4 && selectedOption && selectedStaff && date && validSelectedSlot && formattedSelectedTime && (
+            {step === 4 && rules && selectedOption && selectedStaff && date && validSelectedSlot && formattedSelectedTime && (
               <form
                 className="mt-6 space-y-7"
                 onSubmit={(event) => {
@@ -1056,11 +1058,15 @@ export default function BookingFlow() {
                       label="Amount due at salon"
                       value={formatPrice(selectedOption.service.price, selectedOption.service.currencyCode)}
                     />
+                    {confirmRule(rules) && <SummaryRow label="Confirmation" value={confirmRule(rules)!} />}
+                    <SummaryRow label="Changes" value={changeRule(rules)} />
                   </dl>
                 </div>
 
                 <Button type="submit" size="lg" disabled={createBooking.isPending} className="w-full sm:w-auto">
-                  {createBooking.isPending ? 'Confirming booking…' : 'Confirm booking'}
+                  {rules.confirmedByHand
+                    ? createBooking.isPending ? 'Sending request…' : 'Send request'
+                    : createBooking.isPending ? 'Confirming booking…' : 'Confirm booking'}
                 </Button>
               </form>
             )}

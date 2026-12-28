@@ -5,8 +5,10 @@ import { bookingsApi } from '@/api/bookings.api';
 import { newIdempotencyKey } from '@/api/client';
 import { userMessage } from '@/api/errors';
 import { reviewsApi } from '@/api/reviews.api';
-import type { BookingStatus } from '@/api/types';
+import { marketplaceApi } from '@/api/marketplace.api';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { formatMoment } from '@/lib/bookingRules';
+import { statusLabel } from '@/lib/bookingStatus';
 import { formatBookingDate, formatDuration, formatPrice, formatSlotTime } from '@/lib/format';
 import Button from '@/components/ui/Button';
 import { Notice, TextAreaField } from '@/components/ui/Form';
@@ -16,20 +18,6 @@ import UserAvatar from '@/components/ui/UserAvatar';
 import { Star } from '@/components/ui/Icons';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
-
-function statusLabel(status: BookingStatus): string {
-  switch (status) {
-    case 'CONFIRMED': return 'Confirmed';
-    case 'PENDING': return 'Pending';
-    case 'CHECKED_IN': return 'Checked in';
-    case 'IN_PROGRESS': return 'In progress';
-    case 'COMPLETED': return 'Completed';
-    case 'CANCELLED': return 'Cancelled';
-    case 'REJECTED': return 'Rejected';
-    case 'EXPIRED': return 'Expired';
-    case 'NO_SHOW': return 'No show';
-  }
-}
 
 export default function AppointmentDetailPage() {
   useDocumentTitle('Appointment');
@@ -57,6 +45,18 @@ export default function AppointmentDetailPage() {
     queryFn: () => reviewsApi.getBookingReviewState(bookingId),
     enabled: !!bookingId && a?.status === 'COMPLETED',
   });
+
+  const isUpcoming = (a?.status === 'CONFIRMED' || a?.status === 'PENDING')
+    && Temporal.Instant.compare(a.startsAt, Temporal.Now.instant()) > 0;
+  // The cutoff is for confirmed bookings; a request can always be taken back.
+  const tooLate = isUpcoming && a.status === 'CONFIRMED'
+    && Temporal.Instant.compare(a.changeableUntil, Temporal.Now.instant()) < 0;
+  const salonQuery = useQuery({
+    queryKey: ['marketplace', 'salon', a?.salonSlug],
+    queryFn: ({ signal }) => marketplaceApi.getSalon(a!.salonSlug, signal),
+    enabled: tooLate,
+  });
+  const salonPhone = salonQuery.data?.branches.find((branch) => branch.id === a?.branchId)?.contactPhone;
 
   const submitReview = useMutation({
     mutationFn: () => reviewsApi.submitBookingReview(
@@ -125,10 +125,7 @@ export default function AppointmentDetailPage() {
 
   const dateLabel = formatBookingDate(a.startsAt, a.branchTimezone);
   const timeLabel = formatSlotTime(a.startsAt, a.branchTimezone);
-  const canCancel = (a.status === 'CONFIRMED' || a.status === 'PENDING')
-    && Temporal.Instant.compare(Temporal.Instant.from(a.startsAt), Temporal.Now.instant()) > 0;
-  const canReschedule = (a.status === 'CONFIRMED' || a.status === 'PENDING')
-    && Temporal.Instant.compare(Temporal.Instant.from(a.startsAt), Temporal.Now.instant()) > 0;
+  const isRequest = a.status === 'PENDING';
 
   const rows: [string, string][] = [
     ['Reference', a.reference],
@@ -147,6 +144,15 @@ export default function AppointmentDetailPage() {
       <Link to="/account/appointments" className="link-underline text-sm">Back to appointments</Link>
       <h2 className="font-display text-4xl">{a.serviceName}</h2>
       {cancelError && <Notice>{cancelError}</Notice>}
+      {isRequest && isUpcoming && (
+        <Notice tone="info">
+          Waiting for {a.salonName} to confirm. We&apos;ll email you their answer.
+          {a.expiresAt && ` If they don't answer by ${formatMoment(a.expiresAt, a.branchTimezone)}, the request ends.`}
+        </Notice>
+      )}
+      {a.status === 'EXPIRED' && (
+        <Notice tone="info">{a.salonName} didn&apos;t answer in time, so this request has ended. You can pick another time.</Notice>
+      )}
 
       <dl className="divide-y divide-line border-y border-line">
         {rows.map(([k, v]) => (
@@ -161,21 +167,21 @@ export default function AppointmentDetailPage() {
         <Button to={`/salons/${a.salonSlug}/book?branch=${encodeURIComponent(a.branchId)}&service=${encodeURIComponent(a.serviceId)}`}>
           Book again
         </Button>
-        {canCancel && (
+        {isUpcoming && (
           <Button
             variant="outline"
-            disabled={cancel.isPending}
+            disabled={cancel.isPending || tooLate}
             onClick={() => {
-              if (window.confirm('Cancel this appointment?')) cancel.mutate();
+              if (window.confirm(isRequest ? 'Cancel this request?' : 'Cancel this appointment?')) cancel.mutate();
             }}
           >
-            {cancel.isPending ? 'Cancelling…' : 'Cancel appointment'}
+            {cancel.isPending ? 'Cancelling…' : isRequest ? 'Cancel request' : 'Cancel appointment'}
           </Button>
         )}
-        {canReschedule && (
+        {isUpcoming && (
           <Button
             variant="outline"
-            disabled={reschedule.isPending || showReschedule}
+            disabled={reschedule.isPending || showReschedule || tooLate}
             onClick={() => setShowReschedule(true)}
           >
             {reschedule.isPending ? 'Rescheduling…' : 'Reschedule appointment'}
@@ -183,7 +189,21 @@ export default function AppointmentDetailPage() {
         )}
       </div>
 
-      {showReschedule && (
+      {tooLate && (
+        <p className="text-sm">
+          It is too late to cancel or move this online: that was possible until {formatMoment(a.changeableUntil, a.branchTimezone)}.
+          {' '}Please contact the salon{salonPhone && (
+            <> on <a href={`tel:${salonPhone}`} className="link-underline font-medium">{salonPhone}</a></>
+          )}.
+        </p>
+      )}
+      {isUpcoming && !isRequest && !tooLate && a.changeableUntil !== a.startsAt && (
+        <p className="text-sm text-ash">
+          You can cancel or move this online until {formatMoment(a.changeableUntil, a.branchTimezone)}.
+        </p>
+      )}
+
+      {showReschedule && !tooLate && (
         <section className="border-t border-line pt-6 space-y-4" aria-labelledby="reschedule-heading">
           <h3 id="reschedule-heading" className="font-display text-2xl">Reschedule appointment</h3>
           {rescheduleError && <Notice>{rescheduleError}</Notice>}

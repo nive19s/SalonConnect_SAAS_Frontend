@@ -10,6 +10,7 @@ import { Notice } from '@/components/ui/Form';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { cn } from '@/lib/cn';
 import { useActiveSalon } from './ActiveSalon';
+import BookingRequests from './BookingRequests';
 import ReviewStatus, { STATUS_TEXT } from './ReviewStatus';
 
 interface Task {
@@ -108,6 +109,7 @@ export default function DashboardPage() {
       </header>
 
       <ReviewStatus salon={salon} />
+      {can('MANAGE_BOOKINGS') && <BookingRequests salonId={salon.id} />}
       {can('MANAGE_STAFF_SCHEDULES') && (
         members.isError
         || eligibilityQueries.some((query) => query.isError)
