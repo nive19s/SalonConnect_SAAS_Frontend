@@ -1,5 +1,6 @@
 import { request } from './client';
 import type {
+  BookingDecisions,
   BranchSchedule,
   BranchScheduleRequest,
   BranchSpecialDay,
@@ -25,9 +26,9 @@ export const branchScheduleApi = {
       `${branchRoot(salonId, branchId)}/special-days/${encodeURIComponent(date)}`,
       { method: 'PUT', body },
     ),
-  deleteSpecialDay: (salonId: string, branchId: string, date: string) =>
+  removeSpecialDay: (salonId: string, branchId: string, date: string, bookingDecisions?: BookingDecisions) =>
     request<void>(
-      `${branchRoot(salonId, branchId)}/special-days/${encodeURIComponent(date)}`,
-      { method: 'DELETE' },
+      `${branchRoot(salonId, branchId)}/special-days/${encodeURIComponent(date)}/remove`,
+      { method: 'POST', body: bookingDecisions ?? {} },
     ),
 };

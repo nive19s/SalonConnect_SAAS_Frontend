@@ -1,21 +1,19 @@
 import { useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { bookingsApi } from '@/api/bookings.api';
-import { isApiError, userMessage } from '@/api/errors';
+import { userMessage } from '@/api/errors';
 import { staffScheduleApi } from '@/api/staff-schedule.api';
-import type { BookingRecord, PageResponse, StaffTimeOff, TeamStaffWorkingHours } from '@/api/types';
+import type { StaffTimeOff, TeamStaffWorkingHours } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import { maxAvailabilityDate, todayInZone } from '@/lib/dates';
-import { formatBookingDate, formatSlotTime } from '@/lib/format';
 import { covers, formatPeriod, toPeriod, validateTimeOff, type Period, type TimeOffDraft } from '@/lib/timeOff';
+import { useBookingClash } from './useBookingClash';
 
 const DAYS_SHOWN_AHEAD = 2 * 366;
 
 interface Person {
   staffId: string;
-  userId: string;
   name: string;
   editable: boolean;
 }
@@ -33,6 +31,7 @@ const nameOf = (member: TeamStaffWorkingHours) => member.fullName?.trim() || 'St
 
 export default function TimeOffPanel({ salonId, timeZone, team, active }: Props) {
   const queryClient = useQueryClient();
+  const { guard, clashDialog } = useBookingClash(salonId);
   const today = todayInZone(timeZone);
   const [chosenStaffId, setChosenStaffId] = useState('');
   const [firstDay, setFirstDay] = useState(today);
@@ -43,7 +42,6 @@ export default function TimeOffPanel({ salonId, timeZone, team, active }: Props)
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [clash, setClash] = useState<{ name: string; bookings: PageResponse<BookingRecord> } | null>(null);
 
   const profilesQuery = useQuery({
     queryKey: ['staff-profiles', salonId],
@@ -53,7 +51,7 @@ export default function TimeOffPanel({ salonId, timeZone, team, active }: Props)
   const profileIds = new Map((profilesQuery.data ?? []).map((profile) => [profile.userId, profile.id]));
   const people: Person[] = team.flatMap((member) => {
     const staffId = profileIds.get(member.staffUserId);
-    return staffId ? [{ staffId, userId: member.staffUserId, name: nameOf(member), editable: member.editable }] : [];
+    return staffId ? [{ staffId, name: nameOf(member), editable: member.editable }] : [];
   });
   const editable = people.filter((person) => person.editable);
   const locked = team.filter((member) => !member.editable);
@@ -88,30 +86,21 @@ export default function TimeOffPanel({ salonId, timeZone, team, active }: Props)
   const clearMessages = () => {
     setError(null);
     setNotice(null);
-    setClash(null);
   };
 
   const add = useMutation({
     mutationFn: ({ person: who, period, reason: why }: { person: Person; period: Period; reason: string }) =>
-      staffScheduleApi.addTimeOff(salonId, who.staffId, { ...period, reason: why.trim() || undefined }),
+      guard(`Time off for ${who.name}`, (bookingDecisions) =>
+        staffScheduleApi.addTimeOff(salonId, who.staffId, {
+          ...period,
+          reason: why.trim() || undefined,
+          bookingDecisions,
+        })),
     onSuccess: (saved, { person: who }) => {
-      setNotice(`Saved: ${who.name} is off ${formatPeriod(saved, timeZone)}. Customers can't book them then.`);
+      setNotice(`Saved: ${who.name} is off ${formatPeriod(saved, timeZone)}. New bookings can't be made for them then.`);
       setReason('');
     },
-    onError: async (failure, { person: who, period }) => {
-      setError(userMessage(failure, 'We could not save this time off.'));
-      if (!isApiError(failure) || failure.code !== 'BUSINESS_RULE_VIOLATION') return;
-      // Visits that are already over don't stand in the way, so don't list them.
-      const now = Temporal.Now.instant();
-      const from = Temporal.Instant.compare(period.startsAt, now) > 0 ? period.startsAt : now.toString();
-      const bookings = await bookingsApi
-        .affected(salonId, { staffUserId: who.userId, from, to: period.endsAt, size: 20 })
-        .catch(() => null);
-      if (bookings?.totalItems) {
-        setError(null);
-        setClash({ name: who.name, bookings });
-      }
-    },
+    onError: (failure) => setError(userMessage(failure, 'We could not save this time off.')),
     onSettled: (_saved, _failure, { person: who }) =>
       queryClient.invalidateQueries({ queryKey: ['staff-time-off', salonId, who.staffId] }),
   });
@@ -169,29 +158,6 @@ export default function TimeOffPanel({ salonId, timeZone, team, active }: Props)
 
       {error && <Notice>{error}</Notice>}
       {notice && <Notice tone="info">{notice}</Notice>}
-      {clash && (
-        <Notice>
-          <p className="font-medium">
-            Not saved: {clash.name} has {clash.bookings.totalItems === 1 ? 'a booking' : `${clash.bookings.totalItems} bookings`} in that time.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {clash.bookings.items.map((booking) => (
-              <li key={booking.id}>
-                {formatBookingDate(booking.startsAt, booking.branchTimezone)}, {formatSlotTime(booking.startsAt, booking.branchTimezone)}
-                {' · '}{booking.serviceName} for {booking.customerName} ({booking.reference})
-              </li>
-            ))}
-          </ul>
-          {clash.bookings.totalItems > clash.bookings.items.length && (
-            <p className="mt-1">and {clash.bookings.totalItems - clash.bookings.items.length} more</p>
-          )}
-          <p className="mt-3">Move or cancel {clash.bookings.totalItems === 1 ? 'it' : 'them'} first, then save the time off again.</p>
-          <Button to="/salon/appointments" target="_blank" variant="outline" className="mt-3">
-            Open Appointments in a new tab
-          </Button>
-        </Notice>
-      )}
-
       {editable.length > 0 && (
         <form onSubmit={submit} aria-label="Add time off">
           <fieldset disabled={busy} className="space-y-4">
@@ -307,6 +273,8 @@ export default function TimeOffPanel({ salonId, timeZone, team, active }: Props)
           </ul>
         )}
       </div>
+
+      {clashDialog}
     </section>
   );
 }

@@ -68,12 +68,4 @@ export const bookingsApi = {
     request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/staff/bookings/${encodeURIComponent(bookingId)}/${action}`, {
       method: 'POST', body: reason ? { reason } : {}, idempotencyKey: crypto.randomUUID(),
     }),
-  affected: (salonId: string, filters: { branchId?: string; staffUserId?: string; from: string; to: string; page?: number; size?: number }) => {
-    const s = new URLSearchParams({ from: filters.from, to: filters.to });
-    if (filters.branchId) s.set('branchId', filters.branchId);
-    if (filters.staffUserId) s.set('staffUserId', filters.staffUserId);
-    if (filters.page !== undefined) s.set('page', String(filters.page));
-    if (filters.size !== undefined) s.set('size', String(filters.size));
-    return request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/affected?${s.toString()}`);
-  },
 };

@@ -17,6 +17,7 @@ import ImageUploadField from '@/components/ui/ImageUploadField';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useActiveSalon } from './ActiveSalon';
+import { useBookingClash } from './useBookingClash';
 
 type CategoryDraft = { name: string; description: string; active: boolean };
 type ServiceDraft = { category: string; name: string; description: string; durationMinutes: string; price: string };
@@ -37,6 +38,7 @@ export default function ServicesPage() {
   const { membership, salon } = useActiveSalon();
   const salonId = membership.salonBusinessId;
   const queryClient = useQueryClient();
+  const { guard, clashDialog } = useBookingClash(salonId);
   const [includeInactive, setIncludeInactive] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(emptyCategory);
@@ -116,7 +118,8 @@ export default function ServicesPage() {
     onError: reportError,
   });
   const serviceDeactivate = useMutation({
-    mutationFn: (id: string) => catalogueApi.deactivateService(salonId, id),
+    mutationFn: ({ id, name }: { id: string; name: string }) => guard(`Deactivate ${name}`, (bookingDecisions) =>
+      catalogueApi.deactivateService(salonId, id, bookingDecisions)),
     onSuccess: refreshCatalogue,
     onError: reportError,
   });
@@ -178,11 +181,13 @@ export default function ServicesPage() {
     onError: reportError,
   });
   const offeringDeactivate = useMutation({
-    mutationFn: (offering: BranchOffering) => catalogueApi.deactivateBranchOffering(salonId, branchId, offering.serviceId, {
-      offered: false,
-      price: offering.priceOverride ?? undefined,
-      durationMinutes: offering.durationMinutesOverride ?? undefined,
-    }),
+    mutationFn: (offering: BranchOffering) => guard(`Stop offering ${offering.name} at this branch`, (bookingDecisions) =>
+      catalogueApi.deactivateBranchOffering(salonId, branchId, offering.serviceId, {
+        offered: false,
+        price: offering.priceOverride ?? undefined,
+        durationMinutes: offering.durationMinutesOverride ?? undefined,
+        bookingDecisions,
+      })),
     onSuccess: async () => {
       setError(null);
       await queryClient.invalidateQueries({ queryKey: ['branch-offerings', salonId, branchId] });
@@ -354,7 +359,7 @@ export default function ServicesPage() {
                         setEditingServiceId(service.id);
                       }}>Edit</Button>
                       {service.status === 'ACTIVE'
-                        ? <Button variant="outline" disabled={serviceDeactivate.isPending} onClick={() => serviceDeactivate.mutate(service.id)}>Deactivate</Button>
+                        ? <Button variant="outline" disabled={serviceDeactivate.isPending} onClick={() => { setError(null); serviceDeactivate.mutate(service); }}>Deactivate</Button>
                         : <Button variant="outline" disabled={serviceActivate.isPending} onClick={() => serviceActivate.mutate(service.id)}>Activate</Button>}
                     </div>
                   </div>
@@ -438,6 +443,8 @@ export default function ServicesPage() {
           </section>
         </>
       )}
+
+      {clashDialog}
     </div>
   );
 }

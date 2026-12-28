@@ -1,6 +1,6 @@
 import { ApiError, type ErrorCode, type FieldError } from './errors';
 import { tokenStore } from './tokenStore';
-import type { TokenResponse } from './types';
+import type { AffectedBooking, TokenResponse } from './types';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 
@@ -65,7 +65,8 @@ function toApiError(status: number, body: unknown, headerCorrelationId?: string)
   const detail = typeof problem.detail === 'string' ? problem.detail : 'Request failed.';
   const correlationId = typeof problem.correlationId === 'string' ? problem.correlationId : headerCorrelationId;
   const fieldErrors = Array.isArray(problem.errors) ? (problem.errors as FieldError[]) : [];
-  return new ApiError(status, code, detail, correlationId, fieldErrors);
+  const affectedBookings = Array.isArray(problem.affectedBookings) ? (problem.affectedBookings as AffectedBooking[]) : [];
+  return new ApiError(status, code, detail, correlationId, fieldErrors, affectedBookings);
 }
 
 // ---------------------------------------------------------------- refresh
