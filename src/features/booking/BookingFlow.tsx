@@ -14,6 +14,7 @@ import type {
 } from '@/api/types';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/features/auth/AuthProvider';
+import ConfirmEmailReminder from '@/features/auth/ConfirmEmailReminder';
 import {
   formatBookingDate,
   formatDay,
@@ -316,7 +317,7 @@ export default function BookingFlow() {
     }
     setDetails((current) => ({
       name: !editedFieldsRef.current.has('name') ? profile.fullName : current.name,
-      email: !editedFieldsRef.current.has('email') ? profile.email : current.email,
+      email: profile.email,
       phone: !editedFieldsRef.current.has('phone') ? (profile.phone ?? '') : current.phone,
       notes: current.notes,
     }));
@@ -650,6 +651,8 @@ export default function BookingFlow() {
               <p className="mt-1 font-display text-2xl text-ink">{confirmedBooking.reference}</p>
             </div>
 
+            <div className="mt-4 empty:hidden"><ConfirmEmailReminder /></div>
+
             <dl className="mt-7 divide-y divide-[#f0e2d7]">
               <SummaryRow label="Salon" value={confirmedBooking.salonName} />
               <SummaryRow label="Branch" value={confirmedBooking.branchName} />
@@ -945,7 +948,7 @@ export default function BookingFlow() {
                 {me ? (
                   <>
                     <p className="rounded-xl border border-[#e7d8c5] bg-[#fcf8f5] px-4 py-3 text-sm text-ash" role="status">
-                      Signed in as <strong className="font-medium text-ink">{me.fullName}</strong>. Your details are filled in below — edit any field if needed or add a note (within 50 words).
+                      Signed in as <strong className="font-medium text-ink">{me.fullName}</strong>. Your details are filled in below. Change your name or mobile number if needed, or add a note (within 50 words).
                     </p>
                     <DetailsStep
                       details={details}

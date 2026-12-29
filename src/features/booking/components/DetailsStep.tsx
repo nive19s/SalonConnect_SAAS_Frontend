@@ -17,7 +17,6 @@ export default function DetailsStep({ details, onChange, onSubmit, submitting, s
   const [touched, setTouched] = useState<Partial<Record<DetailField, boolean>>>({});
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
 
   const validateSingle = (key: DetailField, nextDetails: BookingDetails) => {
@@ -34,11 +33,10 @@ export default function DetailsStep({ details, onChange, onSubmit, submitting, s
     e.preventDefault();
     const found = validateDetails(details);
     setErrors(found);
-    setTouched({ name: true, phone: true, email: true, notes: true });
+    setTouched({ name: true, phone: true, notes: true });
 
     if (found.name) { nameRef.current?.focus(); return; }
     if (found.phone) { phoneRef.current?.focus(); return; }
-    if (found.email) { emailRef.current?.focus(); return; }
     if (found.notes) { notesRef.current?.focus(); return; }
     onSubmit();
   };
@@ -95,17 +93,14 @@ export default function DetailsStep({ details, onChange, onSubmit, submitting, s
         error={errors.phone}
         {...bindValidated('phone')}
       />
+      {/* Fixed: updates always go to the account's address, so another one here would never get any */}
       <TextField
-        ref={emailRef}
-        label="Email (optional)"
+        label="Email"
         type="email"
-        autoComplete="email"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        enterKeyHint="next"
-        error={errors.email}
-        {...bindValidated('email')}
+        readOnly
+        className="text-ash"
+        value={details.email}
+        hint="We send booking updates and reminders to your account's email."
       />
       <TextAreaField
         ref={notesRef}
