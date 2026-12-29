@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import Container from '@/components/ui/Container';
 import Spinner from '@/components/ui/Spinner';
 import Button from '@/components/ui/Button';
+import { dashboardPath } from '@/lib/identity';
 import { useAuth } from './AuthProvider';
 import type { PlatformRole, SalonRole } from '@/api/types';
 
@@ -29,13 +30,20 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Users who belong to at least one salon, optionally with one of `roles`. */
+/**
+ * Users who belong to at least one salon, optionally with one of `roles`. Someone with another
+ * role is sent to their own dashboard. Which pages they may open there depends on the salon they
+ * have selected, so SalonAdminLayout checks that.
+ */
 export function RequireSalonMember({ children, roles }: { children: ReactNode; roles?: SalonRole[] }) {
   const { me } = useAuth();
+  const ownDashboard = dashboardPath(me);
   return (
     <RequireAuth>
       {me && me.memberships.some((m) => !roles || roles.includes(m.role)) ? (
         children
+      ) : ownDashboard ? (
+        <Navigate to={ownDashboard} replace />
       ) : (
         <Forbidden message="This area is for salon teams. Register your salon to get started." />
       )}

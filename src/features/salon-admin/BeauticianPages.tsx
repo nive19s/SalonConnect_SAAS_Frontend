@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Outlet } from 'react-router-dom';
 import { bookingsApi } from '@/api/bookings.api';
 import { userMessage } from '@/api/errors';
 import type { BookingRecord, BookingStatus } from '@/api/types';
@@ -11,22 +12,24 @@ import { salonRoleLabel } from '@/lib/identity';
 import { ActiveSalonProvider, useActiveSalon } from './ActiveSalon';
 
 function BeauticianShell() {
-  const { membership } = useActiveSalon();
+  const { membership, salonPath } = useActiveSalon();
   return (
     <PortalLayout
       title="Staff"
       identityRole={salonRoleLabel(membership.role, membership.staffTitle)}
       nav={[
-        { label: 'Today', to: '/staff', end: true },
-        { label: 'My schedule', to: '/staff/schedule' },
+        { label: 'Today', to: salonPath('/staff'), end: true },
+        { label: 'My schedule', to: salonPath('/staff/schedule') },
       ]}
-    />
+    >
+      <Outlet key={membership.salonBusinessId} />
+    </PortalLayout>
   );
 }
 
 export function BeauticianLayout() {
   return (
-    <ActiveSalonProvider>
+    <ActiveSalonProvider roles={['STAFF']}>
       <BeauticianShell />
     </ActiveSalonProvider>
   );

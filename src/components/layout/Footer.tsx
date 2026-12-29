@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { site } from '@/config/site';
 import Container from '@/components/ui/Container';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { dashboardPath, isPlatformAdmin } from '@/lib/identity';
 
 function LinkGroup({ title, links }: { title: string; links: { label: string; to: string }[] }) {
   return (
@@ -18,6 +20,12 @@ function LinkGroup({ title, links }: { title: string; links: { label: string; to
 }
 
 export default function Footer() {
+  const { me } = useAuth();
+  // Platform admins have neither a salon to add nor a salon dashboard
+  const business = isPlatformAdmin(me) ? [] : [
+    site.addSalon,
+    ...(dashboardPath(me) ? [{ label: 'Salon dashboard', to: '/dashboard' }] : []),
+  ];
   return (
     <footer className="bg-ink text-paper">
       <Container className="grid gap-12 py-16 md:grid-cols-[2fr_1fr_1fr]">
@@ -26,7 +34,7 @@ export default function Footer() {
           <p className="mt-4 max-w-xs text-paper/70">{site.tagline}</p>
         </div>
         <LinkGroup title="Explore" links={site.footer.explore} />
-        <LinkGroup title="For business" links={site.footer.business} />
+        {business.length > 0 && <LinkGroup title="For business" links={business} />}
       </Container>
       <Container className="border-t border-paper/15 py-6 text-sm text-paper/50">
         © {new Date().getFullYear()} Glamora. All rights reserved.

@@ -5,17 +5,21 @@ import { catalogueApi } from '@/api/catalogue.api';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
 import { staffScheduleApi } from '@/api/staff-schedule.api';
+import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
 import { Notice } from '@/components/ui/Form';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { cn } from '@/lib/cn';
+import type { SalonPermission } from '@/lib/permissions';
 import { useActiveSalon } from './ActiveSalon';
 import BookingRequests from './BookingRequests';
 import ReviewStatus, { STATUS_TEXT } from './ReviewStatus';
 
 interface Task {
   label: string;
-  state: 'done' | 'todo' | 'locked' | 'waiting';
+  /** The task is listed only for people who can do it. */
+  needs: SalonPermission;
+  state: 'done' | 'todo' | 'waiting';
   to?: string;
   note?: string;
 }
@@ -74,31 +78,17 @@ export default function DashboardPage() {
   if (salonLoading || !salon) return <Spinner label="Loading your salon" />;
 
   const status = STATUS_TEXT[salon.status];
-  const tasks: Task[] = [
-    { label: 'Register your salon', state: 'done' },
-    { label: 'Approval by Glamora', state: salon.status === 'ACTIVE' ? 'done' : 'waiting', note: salon.status === 'ACTIVE' ? undefined : status.title },
-    { label: 'Add a branch', state: branches.data && branches.data.length > 0 ? 'done' : 'todo', to: '/salon/branches' },
-    { label: 'Add services', state: 'todo', to: '/salon/services' },
-    { label: 'Invite team members', state: 'todo', to: '/salon/team' },
-    {
-      label: 'Link services to staff',
-      state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasServiceAssignments ? 'done' : 'todo',
-      to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/staff#service-links' : undefined,
-      note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must assign services.',
-    },
-    {
-      label: 'Set branch opening hours',
-      state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasBranchOpeningHours ? 'done' : 'todo',
-      to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/schedule' : undefined,
-      note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must set opening hours.',
-    },
-    {
-      label: 'Set staff working hours',
-      state: !can('MANAGE_STAFF_SCHEDULES') ? 'locked' : hasWorkingHours ? 'done' : 'todo',
-      to: can('MANAGE_STAFF_SCHEDULES') ? '/salon/schedule' : undefined,
-      note: can('MANAGE_STAFF_SCHEDULES') ? undefined : 'An owner or manager must set working hours.',
-    },
+  const allTasks: Task[] = [
+    { label: 'Register your salon', needs: 'MANAGE_BUSINESS', state: 'done' },
+    { label: 'Approval by Glamora', needs: 'MANAGE_BUSINESS', state: salon.status === 'ACTIVE' ? 'done' : 'waiting', note: salon.status === 'ACTIVE' ? undefined : status.title },
+    { label: 'Add a branch', needs: 'MANAGE_BRANCHES', state: branches.data && branches.data.length > 0 ? 'done' : 'todo', to: '/salon/branches' },
+    { label: 'Add services', needs: 'MANAGE_CATALOGUE', state: 'todo', to: '/salon/services' },
+    { label: 'Invite team members', needs: 'MANAGE_MEMBERS', state: 'todo', to: '/salon/team' },
+    { label: 'Link services to staff', needs: 'MANAGE_STAFF_SCHEDULES', state: hasServiceAssignments ? 'done' : 'todo', to: '/salon/staff#service-links' },
+    { label: 'Set branch opening hours', needs: 'MANAGE_STAFF_SCHEDULES', state: hasBranchOpeningHours ? 'done' : 'todo', to: '/salon/schedule' },
+    { label: 'Set staff working hours', needs: 'MANAGE_STAFF_SCHEDULES', state: hasWorkingHours ? 'done' : 'todo', to: '/salon/schedule' },
   ];
+  const tasks = allTasks.filter((t) => can(t.needs));
   const doneCount = tasks.filter((t) => t.state === 'done').length;
 
   return (
@@ -108,7 +98,8 @@ export default function DashboardPage() {
         <p className="mt-2 text-ash">{salon.contactEmail} · {salon.contactPhone}</p>
       </header>
 
-      <ReviewStatus salon={salon} />
+      {/* Once approved, this only points to the checklist */}
+      {(tasks.length > 0 || salon.status !== 'ACTIVE') && <ReviewStatus salon={salon} />}
       {can('MANAGE_BOOKINGS') && <BookingRequests salonId={salon.id} />}
       {can('MANAGE_STAFF_SCHEDULES') && (
         members.isError
@@ -119,30 +110,36 @@ export default function DashboardPage() {
         <Notice>We could not load staff setup progress. Please try again.</Notice>
       )}
 
-      <section aria-labelledby="checklist">
-        <div className="flex items-baseline justify-between">
-          <h2 id="checklist" className="font-display text-2xl">Setup checklist</h2>
-          <p className="text-sm text-ash">{doneCount} of {tasks.length} done</p>
-        </div>
-        <div className="mt-3 h-1 bg-line"><div className="h-full bg-ink transition-all" style={{ width: `${(doneCount / tasks.length) * 100}%` }} /></div>
-        <ul className="mt-4 bg-paper">
-          {tasks.map((t) => (
-            <li key={t.label} className="flex items-center justify-between gap-4 border-b border-line px-4 py-4 last:border-0">
-              <div className="flex items-center gap-3">
-                <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs', t.state === 'done' ? 'border-ink bg-ink text-paper' : 'border-line text-ash')} aria-hidden>
-                  {t.state === 'done' ? '✓' : ''}
-                </span>
-                <div>
-                  <p className={cn(t.state === 'locked' && 'text-ash')}>{t.label}</p>
-                  {t.note && <p className="text-xs text-ash">{t.note}</p>}
+      {tasks.length > 0 ? (
+        <section aria-labelledby="checklist">
+          <div className="flex items-baseline justify-between">
+            <h2 id="checklist" className="font-display text-2xl">Setup checklist</h2>
+            <p className="text-sm text-ash">{doneCount} of {tasks.length} done</p>
+          </div>
+          <div className="mt-3 h-1 bg-line"><div className="h-full bg-ink transition-all" style={{ width: `${(doneCount / tasks.length) * 100}%` }} /></div>
+          <ul className="mt-4 bg-paper">
+            {tasks.map((t) => (
+              <li key={t.label} className="flex items-center justify-between gap-4 border-b border-line px-4 py-4 last:border-0">
+                <div className="flex items-center gap-3">
+                  <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs', t.state === 'done' ? 'border-ink bg-ink text-paper' : 'border-line text-ash')} aria-hidden>
+                    {t.state === 'done' ? '✓' : ''}
+                  </span>
+                  <div>
+                    <p>{t.label}</p>
+                    {t.note && <p className="text-xs text-ash">{t.note}</p>}
+                  </div>
                 </div>
-              </div>
-              {t.state === 'todo' && t.to && <Link to={t.to} className="link-underline shrink-0 text-sm font-medium">Start</Link>}
-              {t.state === 'locked' && <span className="shrink-0 text-xs text-ash">Soon</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
+                {t.state === 'todo' && t.to && <Link to={t.to} className="link-underline shrink-0 text-sm font-medium">Start</Link>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <Button to="/salon/appointments">Appointments</Button>
+          <Button to="/salon/calendar" variant="outline">Calendar</Button>
+        </div>
+      )}
     </div>
   );
 }

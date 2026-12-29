@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import Container from '@/components/ui/Container';
 import { ArrowRight } from '@/components/ui/Icons';
 import HeroMedia from './HeroMedia';
+import SalonCta from './SalonCta';
 
 const lines = ['Beauty,', 'booked in', 'a minute.'];
 
@@ -88,9 +89,7 @@ export default function Hero() {
               Find a salon <ArrowRight />
             </Button>
 
-            <Button to="/register-salon" variant="outline" size="lg">
-              List your salon
-            </Button>
+            <SalonCta variant="outline" />
           </div>
         </div>
 
