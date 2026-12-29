@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import Button from '@/components/ui/Button';
 import { Close, Menu } from '@/components/ui/Icons';
+import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import NotificationsControl from '@/components/layout/NotificationsControl';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { cn } from '@/lib/cn';
@@ -112,7 +113,7 @@ export default function PortalLayout({ title, identityRole = title, nav, switche
           </nav>
         </aside>
         <main className="min-w-0 px-5 py-8 md:px-0 md:py-0">
-          {children ?? <Outlet />}
+          <ErrorBoundary>{children ?? <Outlet />}</ErrorBoundary>
         </main>
       </div>
     </div>

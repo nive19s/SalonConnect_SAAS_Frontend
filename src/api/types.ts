@@ -171,7 +171,8 @@ export interface PublicBranch extends Omit<PublicBranchSummary, 'city' | 'addres
   countryCode: string;
   timezone: string;
   contactPhone: string | null;
-  bookingRules: PublicBookingRules;
+  /** Missing when the API is older than this app: then say nothing about them. */
+  bookingRules?: PublicBookingRules;
   services: PublicService[];
 }
 
@@ -585,8 +586,8 @@ export interface BookingRecord {
   createdAt: string;
   /** When a request ends if the salon doesn't answer; null unless PENDING. */
   expiresAt: string | null;
-  /** The last moment the customer can cancel or move it online once it is confirmed. */
-  changeableUntil: string;
+  /** The last moment the customer can cancel or move it online once it is confirmed. Missing from an older API. */
+  changeableUntil?: string;
   history: BookingStatusHistoryEntry[];
 }
 

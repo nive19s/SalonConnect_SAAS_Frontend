@@ -972,7 +972,7 @@ export default function BookingFlow() {
               </div>
             )}
 
-            {step === 4 && rules && selectedOption && selectedStaff && date && validSelectedSlot && formattedSelectedTime && (
+            {step === 4 && selectedOption && selectedStaff && date && validSelectedSlot && formattedSelectedTime && (
               <form
                 className="mt-6 space-y-7"
                 onSubmit={(event) => {
@@ -1061,13 +1061,13 @@ export default function BookingFlow() {
                       label="Amount due at salon"
                       value={formatPrice(selectedOption.service.price, selectedOption.service.currencyCode)}
                     />
-                    {confirmRule(rules) && <SummaryRow label="Confirmation" value={confirmRule(rules)!} />}
-                    <SummaryRow label="Changes" value={changeRule(rules)} />
+                    {rules && confirmRule(rules) && <SummaryRow label="Confirmation" value={confirmRule(rules)!} />}
+                    {rules && <SummaryRow label="Changes" value={changeRule(rules)} />}
                   </dl>
                 </div>
 
                 <Button type="submit" size="lg" disabled={createBooking.isPending} className="w-full sm:w-auto">
-                  {rules.confirmedByHand
+                  {rules?.confirmedByHand
                     ? createBooking.isPending ? 'Sending request…' : 'Send request'
                     : createBooking.isPending ? 'Confirming booking…' : 'Confirm booking'}
                 </Button>

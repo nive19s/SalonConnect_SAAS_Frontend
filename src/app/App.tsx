@@ -1,5 +1,6 @@
+import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import AppRoutes from './routes';
 
 export default function App() {
-  return <AppRoutes />;
+  return <ErrorBoundary><AppRoutes /></ErrorBoundary>;
 }
