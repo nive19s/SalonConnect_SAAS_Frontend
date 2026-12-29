@@ -79,8 +79,8 @@ export default function Hero() {
             data-fade
             className="mt-7 max-w-md text-base leading-relaxed text-ash md:text-lg"
           >
-            Find a salon, choose your stylist and lock in a time
-            that suits you. No calls, no waiting for replies.
+            Find a salon, choose your stylist and pick a time
+            that suits you. No phone calls needed.
           </p>
 
           <div data-fade className="mt-8 flex flex-wrap gap-3">

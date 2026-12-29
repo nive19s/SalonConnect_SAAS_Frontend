@@ -24,10 +24,10 @@ export default function CategoryTiles() {
           <h2 className="font-display text-display">
             Whatever you are booking, <em className="text-[#b8792b]">start here.</em>
           </h2>
-          <p className="mt-5 text-lg leading-relaxed text-ash">Pick a category to see salons that offer it near you.</p>
+          <p className="mt-5 text-lg leading-relaxed text-ash">Pick a category to see the salons that offer it.</p>
         </header>
         <Button to="/salons" variant="outline" size="md" className="shrink-0 self-start md:self-auto">
-          View all services <ArrowRight />
+          View all salons <ArrowRight />
         </Button>
       </div>
       <ul className="relative mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 md:mt-8 md:grid-cols-3 md:gap-5">
