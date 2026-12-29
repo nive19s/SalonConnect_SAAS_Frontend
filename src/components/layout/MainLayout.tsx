@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
+import ErrorBoundary from './ErrorBoundary';
 import Header from './Header';
 import Footer from './Footer';
 import ScrollManager from './ScrollManager';
@@ -15,9 +16,11 @@ export default function MainLayout() {
       <ScrollManager />
       <Header />
       <main id="main" className="min-h-[70vh]">
-        <Suspense fallback={<Container><Spinner /></Container>}>
-          <Outlet />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<Container><Spinner /></Container>}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <Footer />
     </>

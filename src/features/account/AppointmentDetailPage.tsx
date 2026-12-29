@@ -49,7 +49,7 @@ export default function AppointmentDetailPage() {
   const isUpcoming = (a?.status === 'CONFIRMED' || a?.status === 'PENDING')
     && Temporal.Instant.compare(a.startsAt, Temporal.Now.instant()) > 0;
   // The cutoff is for confirmed bookings; a request can always be taken back.
-  const tooLate = isUpcoming && a.status === 'CONFIRMED'
+  const tooLate = isUpcoming && a.status === 'CONFIRMED' && !!a.changeableUntil
     && Temporal.Instant.compare(a.changeableUntil, Temporal.Now.instant()) < 0;
   const salonQuery = useQuery({
     queryKey: ['marketplace', 'salon', a?.salonSlug],
@@ -189,7 +189,7 @@ export default function AppointmentDetailPage() {
         )}
       </div>
 
-      {tooLate && (
+      {tooLate && a.changeableUntil && (
         <p className="text-sm">
           It is too late to cancel or move this online: that was possible until {formatMoment(a.changeableUntil, a.branchTimezone)}.
           {' '}Please contact the salon{salonPhone && (
@@ -197,7 +197,7 @@ export default function AppointmentDetailPage() {
           )}.
         </p>
       )}
-      {isUpcoming && !isRequest && !tooLate && a.changeableUntil !== a.startsAt && (
+      {isUpcoming && !isRequest && !tooLate && a.changeableUntil && a.changeableUntil !== a.startsAt && (
         <p className="text-sm text-ash">
           You can cancel or move this online until {formatMoment(a.changeableUntil, a.branchTimezone)}.
         </p>
