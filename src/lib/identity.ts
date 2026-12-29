@@ -30,6 +30,15 @@ export function membershipRoleLabel(membership: MembershipView): string {
   return salonRoleLabel(membership.role, membership.staffTitle);
 }
 
+export const isPlatformAdmin = (me: MeResponse | null): boolean => me?.roles.includes('PLATFORM_ADMIN') ?? false;
+
+/** Where this person's dashboard is, or null for visitors and customers, who do not have one. */
+export function dashboardPath(me: MeResponse | null): string | null {
+  if (!me) return null;
+  if (isPlatformAdmin(me)) return '/platform';
+  return me.memberships.length > 0 ? '/dashboard' : null;
+}
+
 export function initials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || '?';

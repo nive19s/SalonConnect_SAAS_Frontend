@@ -19,10 +19,12 @@ interface Props {
   nav: PortalNavItem[];
   /** Optional control shown above the nav, e.g. the salon switcher. */
   switcher?: ReactNode;
+  /** Shown in place of the matched page. */
+  children?: ReactNode;
 }
 
 /** App shell with a collapsible mobile navigation and a desktop sidebar. */
-export default function PortalLayout({ title, identityRole = title, nav, switcher }: Props) {
+export default function PortalLayout({ title, identityRole = title, nav, switcher, children }: Props) {
   const { me, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -110,7 +112,7 @@ export default function PortalLayout({ title, identityRole = title, nav, switche
           </nav>
         </aside>
         <main className="min-w-0 px-5 py-8 md:px-0 md:py-0">
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
       </div>
     </div>

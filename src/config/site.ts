@@ -11,9 +11,7 @@ export const site = {
       { label: 'Find a salon', to: '/salons' },
       { label: 'How it works', to: '/#how-it-works' },
     ],
-    business: [
-      { label: 'List your salon', to: '/register-salon' },
-      { label: 'Salon dashboard', to: '/dashboard' },
-    ],
   },
+  /** The invitation to salon owners, wherever it is shown. */
+  addSalon: { label: 'Bring your salon to Glamora', to: '/register-salon' },
 };

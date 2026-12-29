@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { newIdempotencyKey } from '@/api/client';
+import { site } from '@/config/site';
 import { salonApi } from '@/api/salon.api';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextAreaField, TextField } from '@/components/ui/Form';
@@ -37,7 +38,7 @@ interface Draft {
 const initialDraft = (): Draft => ({ step: 0, business: businessDefaults, branch: branchDefaults, idempotencyKey: newIdempotencyKey(), salonId: null });
 
 export default function RegisterSalonWizard() {
-  const { me, status } = useAuth();
+  const { me, status, reloadMe } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft, clearDraft] = usePersistentState<Draft>('glamora.salonDraft', initialDraft());
@@ -76,6 +77,8 @@ export default function RegisterSalonWizard() {
         const salon = await salonApi.register(businessToRequest(draft.business), draft.idempotencyKey);
         salonId = salon.id;
         patch({ salonId });
+        // They own a salon now: without this the dashboard stays closed to them until they reload the page
+        await reloadMe().catch(() => undefined);
       }
       await salonApi.addBranch(salonId, branchToRequest(draft.branch));
       await queryClient.invalidateQueries();
@@ -106,7 +109,7 @@ export default function RegisterSalonWizard() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="font-display text-display">List your salon</h1>
+      <h1 className="font-display text-display">{site.addSalon.label}</h1>
       <p className="mt-4 text-lg text-ash">Tell us about your business. It takes about five minutes, and your answers are saved as you go.</p>
 
       <ol className="mt-10 flex gap-2" aria-label="Progress">
@@ -189,7 +192,14 @@ export default function RegisterSalonWizard() {
         )}
       </div>
 
-      <p className="mt-12 text-sm text-ash">Already registered a salon? <Link to="/dashboard" className="link-underline text-ink">Go to dashboard</Link></p>
+      {(status === 'anonymous' || me?.memberships.some((m) => m.role === 'OWNER')) && (
+        <p className="mt-12 text-sm text-ash">
+          Already registered a salon?{' '}
+          {status === 'anonymous'
+            ? <Link to="/login" state={{ from: { pathname: '/dashboard' } }} className="link-underline text-ink">Log in</Link>
+            : <Link to="/dashboard" className="link-underline text-ink">Go to dashboard</Link>}
+        </p>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import Container from '@/components/ui/Container';
 import { Close, Menu } from '@/components/ui/Icons';
 import NotificationsControl from './NotificationsControl';
 import { getStoredActiveSalonId } from '@/lib/activeSalonStorage';
-import { userRoleLabel } from '@/lib/identity';
+import { dashboardPath, userRoleLabel } from '@/lib/identity';
 import UserAvatar from '@/components/ui/UserAvatar';
 
 function ProfileIdentity({ fullName, role, avatarUrl }: { fullName: string; role: string; avatarUrl: string | null }) {
@@ -34,10 +34,9 @@ export default function Header() {
   const { status, me, logout } = useAuth();
   const signedIn = status === 'authenticated';
   const roleLabel = me ? userRoleLabel(me, activeSalonId) : 'Account';
-  const isPlatformAdmin = me?.roles.includes('PLATFORM_ADMIN') ?? false;
-  const isNonCustomer = Boolean(me && (isPlatformAdmin || me.memberships.length > 0));
-  const dashboardTo = isPlatformAdmin ? '/platform' : '/dashboard';
-  const primaryAction = isNonCustomer ? null : { to: '/salons', label: 'Book now' };
+  const dashboardTo = dashboardPath(me);
+  // Wait for the session, so salon teams do not see "Book now" flash up first
+  const primaryAction = status === 'loading' || dashboardTo ? null : { to: '/salons', label: 'Book now' };
 
   useEffect(() => {
     setOpen(false);
@@ -82,12 +81,14 @@ export default function Header() {
             ))}
             {signedIn && me ? (
               <>
-                <NavLink
-                  to={dashboardTo}
-                  className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl lg:border-0 lg:py-1 lg:font-sans lg:text-sm lg:font-medium"
-                >
-                  Dashboard
-                </NavLink>
+                {dashboardTo && (
+                  <NavLink
+                    to={dashboardTo}
+                    className="border-b border-line py-2.5 font-display text-xl sm:py-3 sm:text-2xl lg:border-0 lg:py-1 lg:font-sans lg:text-sm lg:font-medium"
+                  >
+                    Dashboard
+                  </NavLink>
+                )}
                 <div className="flex flex-col gap-1 lg:hidden">
                   <div className="border-b border-line py-3">
                     <ProfileIdentity fullName={me.fullName} role={roleLabel} avatarUrl={me.avatarUrl} />

@@ -85,7 +85,8 @@ export default function AppRoutes() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 
-        {/* Salon management for owners, managers and receptionists; STAFF uses the staff portal. */}
+        {/* Salon management for owners, managers and receptionists; STAFF uses the staff portal.
+            SalonAdminLayout decides which of these pages each role can open. */}
         <Route
           path="salon"
           element={
@@ -98,14 +99,15 @@ export default function AppRoutes() {
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="appointments" element={<AppointmentsAdminPage />} />
           <Route path="team" element={<StaffPage />} />
-          <Route path="staff" element={<RequireSalonMember roles={['OWNER', 'MANAGER']}><StaffServicesPage /></RequireSalonMember>} />
-          <Route path="beauticians" element={<Navigate to="/salon/staff" replace />} />
+          <Route path="staff" element={<StaffServicesPage />} />
           <Route path="services" element={<ServicesPage />} />
-          <Route path="schedule" element={<RequireSalonMember roles={['OWNER', 'MANAGER']}><SchedulePage /></RequireSalonMember>} />
+          <Route path="schedule" element={<SchedulePage />} />
           <Route path="branches" element={<BranchesPage />} />
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
+        {/* Outside the layout: a redirect inside it would clash with the layout adding the salon to the address */}
+        <Route path="salon/beauticians" element={<Navigate to="/salon/staff" replace />} />
         <Route path="salon-admin/*" element={<LegacyPortalRedirect from="/salon-admin" to="/salon" />} />
 
         {/* Staff portal (STAFF access role; staff title is profile metadata). */}

@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth.api';
 import { userMessage } from '@/api/errors';
+import { site } from '@/config/site';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import Button from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Form';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { useAuth } from '@/features/auth/AuthProvider';
 import ResendVerification from '@/features/auth/ResendVerification';
+import { dashboardPath } from '@/lib/identity';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -181,8 +183,8 @@ export default function ProfilePage() {
       </dl>
 
       <div className="flex flex-wrap gap-3">
-        {me.memberships.length === 0 && !me.roles.includes('PLATFORM_ADMIN') && (
-          <Button to="/register-salon" variant="outline">List your salon</Button>
+        {!dashboardPath(me) && (
+          <Button to={site.addSalon.to} variant="outline">{site.addSalon.label}</Button>
         )}
         <Button variant="outline" onClick={() => void logout()}>Log out</Button>
       </div>

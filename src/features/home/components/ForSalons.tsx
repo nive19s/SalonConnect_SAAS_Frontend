@@ -1,8 +1,8 @@
 import { ownerPoints } from '@/data/content';
 import Section from '@/components/ui/Section';
 import SectionHeading from '@/components/ui/SectionHeading';
-import Button from '@/components/ui/Button';
 import { Check } from '@/components/ui/Icons';
+import SalonCta from './SalonCta';
 
 export default function ForSalons() {
   return (
@@ -14,7 +14,7 @@ export default function ForSalons() {
             title="Run your salon from one calendar."
             text="Glamora gives owners and stylists a simple booking system that fills chairs and keeps the day on schedule."
           />
-          <Button to="/register-salon" variant="inverse" size="lg" className="mt-10">List your salon</Button>
+          <SalonCta variant="inverse" className="mt-10" />
         </div>
         <ul className="space-y-5">
           {ownerPoints.map((p) => (
