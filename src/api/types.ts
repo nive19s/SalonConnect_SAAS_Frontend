@@ -417,6 +417,15 @@ export interface InviteSalonMemberRequest {
   branchIds: string[];
 }
 
+export interface ChangeMemberAccessRequest {
+  role: SalonRole;
+  /** Left out: stays as it is, unless the role changes. Required for someone who becomes STAFF. */
+  staffTitle?: string;
+  /** Empty means every branch. */
+  branchIds: string[];
+  bookingDecisions?: BookingDecisions;
+}
+
 export interface StaffServiceEligibility {
   id: string;
   branchId: string;
