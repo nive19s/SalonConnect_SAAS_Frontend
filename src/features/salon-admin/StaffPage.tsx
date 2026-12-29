@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
@@ -9,22 +9,16 @@ import { Notice, SelectField, TextField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useActiveSalon } from './ActiveSalon';
-
-const OWNER_INVITABLE_ROLES: SalonRole[] = ['MANAGER', 'RECEPTIONIST', 'STAFF'];
-const MANAGER_INVITABLE_ROLES: SalonRole[] = ['RECEPTIONIST', 'STAFF'];
-const ROLE_LABELS: Record<SalonRole, string> = {
-  OWNER: 'Salon owner',
-  MANAGER: 'Manager',
-  RECEPTIONIST: 'Receptionist',
-  STAFF: 'Staff',
-};
+import TeamMember from './TeamMember';
+import { ROLE_LABELS, grantableRoles } from './teamRoles';
+import { useBookingClash } from './useBookingClash';
 
 export default function StaffPage() {
   useDocumentTitle('Team');
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
   const canViewAllRoles = membership.role === 'OWNER';
-  const invitableRoles = membership.role === 'OWNER' ? OWNER_INVITABLE_ROLES : MANAGER_INVITABLE_ROLES;
+  const invitableRoles = grantableRoles(membership.role);
   const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<SalonRole>('STAFF');
@@ -33,6 +27,14 @@ export default function StaffPage() {
   const [createdInvite, setCreatedInvite] = useState<{ token: string; email: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ name: string } | null>(null);
+  const membersHeading = useRef<HTMLHeadingElement>(null);
+  const { guard, clashDialog } = useBookingClash(salonId);
+
+  // The buttons of someone who was removed are gone. After the render, because a closing dialog moves the focus too.
+  useEffect(() => {
+    if (removed) membersHeading.current?.focus();
+  }, [removed]);
 
   useEffect(() => {
     setBranchIds(membership.role === 'MANAGER' ? membership.branchIds : []);
@@ -43,6 +45,8 @@ export default function StaffPage() {
   const membersQuery = useQuery({ queryKey: ['members', salonId], queryFn: () => membersApi.listMembers(salonId) });
   const invitationsQuery = useQuery({ queryKey: ['member-invitations', salonId], queryFn: () => membersApi.listInvitations(salonId) });
   const branches = branchesQuery.data ?? [];
+  const everyBranch = membership.branchIds.length === 0;
+  const ownBranches = branches.filter((branch) => everyBranch || membership.branchIds.includes(branch.id));
   const branchNames = new Map(branches.map((branch) => [branch.id, branch.name]));
   // The API also returns people who were removed (REVOKED), for history
   const visibleMembers = (membersQuery.data ?? []).filter((member) => member.status !== 'REVOKED'
@@ -84,11 +88,6 @@ export default function StaffPage() {
     mutationFn: (id: string) => membersApi.cancelInvitation(salonId, id),
     onSuccess: refresh,
     onError: (reason) => setError(userMessage(reason, 'We could not cancel the invitation.')),
-  });
-  const revokeMember = useMutation({
-    mutationFn: (membershipId: string) => membersApi.revokeMember(salonId, membershipId),
-    onSuccess: refresh,
-    onError: (reason) => setError(userMessage(reason, 'We could not revoke this membership.')),
   });
 
   const submitInvite = (event: React.FormEvent<HTMLFormElement>) => {
@@ -197,27 +196,22 @@ export default function StaffPage() {
           </section>
 
           <section className="space-y-5">
-            <h2 className="font-display text-2xl">Active members</h2>
+            <h2 ref={membersHeading} tabIndex={-1} className="font-display text-2xl outline-none">Team members</h2>
+            {removed && <Notice tone="info">{removed.name} was removed from the team.</Notice>}
             <ul className="divide-y divide-line bg-paper">
               {visibleMembers.map((member) => (
-                <li key={member.userId} className="flex flex-wrap items-center justify-between gap-4 p-4">
-                  <div>
-                    <p className="font-medium">
-                      {member.fullName?.trim() || member.email || member.userId}
-                      <span className="text-xs text-ash"> · {member.staffTitle ?? ROLE_LABELS[member.role]} · {member.status}</span>
-                    </p>
-                    {member.email && <p className="mt-1 text-sm text-ash">{member.email}</p>}
-                    <p className="mt-1 text-sm text-ash">{member.branchIds.length ? member.branchIds.map((id) => branchNames.get(id) ?? id).join(', ') : 'All branches'}</p>
-                  </div>
-                  {member.manageable && <Button variant="outline" disabled={revokeMember.isPending} onClick={() => {
-                    if (window.confirm('Revoke this member’s access to the salon?')) revokeMember.mutate(member.membershipId);
-                  }}>Revoke access</Button>}
-                  {!member.manageable && member.role !== 'OWNER' && (
-                    <p className="text-xs text-ash">Also has access to other branches. Only the owner can change this.</p>
-                  )}
-                </li>
+                <TeamMember
+                  key={member.membershipId}
+                  salonId={salonId}
+                  member={member}
+                  branches={ownBranches}
+                  roles={invitableRoles}
+                  canGiveEveryBranch={everyBranch}
+                  guard={guard}
+                  onRemoved={(name) => setRemoved({ name })}
+                />
               ))}
-              {visibleMembers.length === 0 && <li className="p-4 text-sm text-ash">No active members found.</li>}
+              {visibleMembers.length === 0 && <li className="p-4 text-sm text-ash">No team members found.</li>}
             </ul>
           </section>
 
@@ -243,6 +237,7 @@ export default function StaffPage() {
           </section>
         </>
       )}
+      {clashDialog}
     </div>
   );
 }
