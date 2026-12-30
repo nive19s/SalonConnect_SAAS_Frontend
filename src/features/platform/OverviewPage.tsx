@@ -4,7 +4,9 @@ import { platformApi } from '@/api/platform.api';
 import { userMessage } from '@/api/errors';
 import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { teamRole } from '@/lib/identity';
 import { SALON_STATUSES, salonStatusLabel } from '@/lib/salonStatus';
 import { countOf, formatCount, PageHeader, Section, Stat, StatGrid } from './parts';
 
@@ -17,25 +19,32 @@ export default function OverviewPage() {
     refetchInterval: 60_000,
   });
   const overview = query.data;
+  // Only what this person can do something about: an admin decides on salons, support also checks reviews.
+  const role = teamRole(useAuth().me);
+  const salonsWaiting = role === 'PLATFORM_ADMIN' ? overview?.salons.PENDING_APPROVAL ?? 0 : 0;
+  const reviewsWaiting = overview?.reviewsToCheck ?? 0;
 
   return (
     <div className="max-w-4xl space-y-10">
-      <PageHeader title="Overview" description="What needs your attention, and how Glamora is doing." />
+      <PageHeader
+        title="Overview"
+        description={role === 'PLATFORM_FINANCE' ? 'How Glamora is doing.' : 'What needs your attention, and how Glamora is doing.'}
+      />
       {query.isLoading && <Spinner label="Loading the overview" />}
       {query.isError && <Notice>{userMessage(query.error, 'We could not load the overview.')}</Notice>}
       {overview && (
         <>
-          <Section title="Needs your attention">
-            <ul className="divide-y divide-line border border-ink bg-paper">
-              <Todo count={overview.salons.PENDING_APPROVAL} to="/platform/salons?status=PENDING_APPROVAL"
-                text={`${countOf(overview.salons.PENDING_APPROVAL, 'salon is', 'salons are')} waiting for approval`} />
-              <Todo count={overview.reviewsToCheck} to="/platform/reviews"
-                text={`${countOf(overview.reviewsToCheck, 'review was', 'reviews were')} reported and nobody has checked yet`} />
-              {!overview.salons.PENDING_APPROVAL && !overview.reviewsToCheck && (
-                <li className="p-4 text-ash">Nothing is waiting for you.</li>
-              )}
-            </ul>
-          </Section>
+          {role !== 'PLATFORM_FINANCE' && (
+            <Section title="Needs your attention">
+              <ul className="divide-y divide-line border border-ink bg-paper">
+                <Todo count={salonsWaiting} to="/platform/salons?status=PENDING_APPROVAL"
+                  text={`${countOf(salonsWaiting, 'salon is', 'salons are')} waiting for approval`} />
+                <Todo count={reviewsWaiting} to="/platform/reviews"
+                  text={`${countOf(reviewsWaiting, 'review was', 'reviews were')} reported and nobody has checked yet`} />
+                {!salonsWaiting && !reviewsWaiting && <li className="p-4 text-ash">Nothing is waiting for you.</li>}
+              </ul>
+            </Section>
+          )}
 
           <Section title="Bookings">
             <StatGrid>

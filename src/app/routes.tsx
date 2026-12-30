@@ -17,6 +17,8 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const PasswordPage = lazy(() => import('@/pages/PasswordPage'));
 const VerifyEmailPage = lazy(() => import('@/pages/VerifyEmailPage'));
+const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage'));
+const TermsPage = lazy(() => import('@/features/legal/TermsPage'));
 const RegisterSalonPage = lazy(() => import('@/pages/RegisterSalonPage'));
 const AcceptInvitationPage = lazy(() => import('@/features/auth/AcceptInvitationPage'));
 const DashboardEntryPage = lazy(() => import('@/features/dashboard/DashboardEntryPage'));
@@ -55,6 +57,8 @@ const PlatformCustomers = lazy(() => import('@/features/platform/CustomersPage')
 const PlatformCustomer = lazy(() => import('@/features/platform/CustomerDetailPage'));
 const PlatformReports = lazy(() => import('@/features/platform/ReportsPage'));
 const PlatformActivity = lazy(() => import('@/features/platform/ActivityPage'));
+const PlatformBookings = lazy(() => import('@/features/platform/BookingLookupPage'));
+const PlatformTeam = lazy(() => import('@/features/platform/TeamPage'));
 
 function LegacyPortalRedirect({ from, to }: { from: string; to: string }) {
   const { pathname, search, hash } = useLocation();
@@ -78,6 +82,8 @@ export default function AppRoutes() {
           <Route path="reset-password" element={<PasswordPage mode="reset" />} />
           <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="register-salon" element={<RegisterSalonPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="terms" element={<TermsPage />} />
           <Route path="accept-invitation" element={<RequireAuth><AcceptInvitationPage /></RequireAuth>} />
           <Route path="dashboard" element={<RequireAuth><DashboardEntryPage /></RequireAuth>} />
           <Route path="account" element={<RequireAuth><AccountLayout /></RequireAuth>}>
@@ -127,8 +133,8 @@ export default function AppRoutes() {
         </Route>
         <Route path="beautician/*" element={<LegacyPortalRedirect from="/beautician" to="/staff" />} />
 
-        {/* Glamora platform staff */}
-        <Route path="platform" element={<RequirePlatformRole roles={['PLATFORM_ADMIN']}><PlatformLayout /></RequirePlatformRole>}>
+        {/* Glamora's own team. PlatformLayout decides which of these pages each role can open. */}
+        <Route path="platform" element={<RequirePlatformRole><PlatformLayout /></RequirePlatformRole>}>
           <Route index element={<PlatformOverview />} />
           <Route path="salons" element={<PlatformSalons />} />
           <Route path="salons/:salonId" element={<PlatformSalon />} />
@@ -137,6 +143,8 @@ export default function AppRoutes() {
           <Route path="customers/:customerId" element={<PlatformCustomer />} />
           <Route path="reports" element={<PlatformReports />} />
           <Route path="activity" element={<PlatformActivity />} />
+          <Route path="bookings" element={<PlatformBookings />} />
+          <Route path="team" element={<PlatformTeam />} />
         </Route>
       </Routes>
     </Suspense>

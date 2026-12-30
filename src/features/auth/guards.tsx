@@ -3,9 +3,9 @@ import { Navigate, useLocation } from 'react-router-dom';
 import Container from '@/components/ui/Container';
 import Spinner from '@/components/ui/Spinner';
 import Button from '@/components/ui/Button';
-import { dashboardPath } from '@/lib/identity';
+import { dashboardPath, teamRole } from '@/lib/identity';
 import { useAuth } from './AuthProvider';
-import type { PlatformRole, SalonRole } from '@/api/types';
+import type { SalonRole } from '@/api/types';
 
 function Loading() {
   return <Container><Spinner label="Checking your session" /></Container>;
@@ -53,7 +53,7 @@ export function RequireSalonMember({ children, roles }: { children: ReactNode; r
 
 /**
  * Redirect a signed-in user to their role-appropriate home page after login.
- * - PLATFORM_ADMIN → /platform
+ * - Glamora's own team → /platform
  * - Salon OWNER / MANAGER / RECEPTIONIST → /dashboard
  * - Salon STAFF → /dashboard
  * - Otherwise → /account
@@ -73,7 +73,7 @@ export function RoleRedirect() {
 
   if (!me) return <Loading />;
 
-  if (me.roles.includes('PLATFORM_ADMIN')) return <Navigate to="/platform" replace />;
+  if (teamRole(me)) return <Navigate to="/platform" replace />;
 
   const membership = me.memberships[0];
   if (membership) {
@@ -83,13 +83,12 @@ export function RoleRedirect() {
   return <Navigate to="/account" replace />;
 }
 
-/** Platform staff only (admin, support, finance). */
-export function RequirePlatformRole({ children, roles }: { children: ReactNode; roles?: PlatformRole[] }) {
+/** Glamora's own team only. PlatformLayout decides which pages each role can open. */
+export function RequirePlatformRole({ children }: { children: ReactNode }) {
   const { me } = useAuth();
-  const allowed = roles ?? ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE'];
   return (
     <RequireAuth>
-      {me && me.roles.some((r) => allowed.includes(r)) ? children : <Forbidden message="This area is for Glamora staff." />}
+      {teamRole(me) ? children : <Forbidden message="This area is for Glamora staff." />}
     </RequireAuth>
   );
 }

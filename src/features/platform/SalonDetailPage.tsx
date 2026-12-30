@@ -8,7 +8,9 @@ import type { PlatformSalonDetails, SalonBusinessStatus } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice, TextAreaField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { teamRole } from '@/lib/identity';
 import { salonStatusLabel } from '@/lib/salonStatus';
 import { BackLink, Fact, formatOwnDate, formatOwnMoment, Section, Tag } from './parts';
 import SuspendSalon from './SuspendSalon';
@@ -17,6 +19,7 @@ export default function SalonDetailPage() {
   const { salonId = '' } = useParams();
   const query = useQuery({ queryKey: ['platform-salon', salonId], queryFn: () => platformApi.getSalon(salonId), staleTime: 0 });
   const salon = query.data;
+  const canDecide = teamRole(useAuth().me) === 'PLATFORM_ADMIN';
   // Kept here: the form below starts again when the status changes.
   const [result, setResult] = useState<Result | null>(null);
   useDocumentTitle(salon?.displayName ?? 'Salon');
@@ -42,7 +45,7 @@ export default function SalonDetailPage() {
           <Branches salon={salon} />
           {/* A new status means a new decision: start it empty */}
           {result && <Notice tone={result.saved ? 'info' : 'error'}>{result.text}</Notice>}
-          <Decision key={`${salon.id}-${salon.status}`} salon={salon} onResult={setResult} />
+          {canDecide && <Decision key={`${salon.id}-${salon.status}`} salon={salon} onResult={setResult} />}
           <History salon={salon} />
         </>
       )}
@@ -119,12 +122,13 @@ interface Result {
   text: string;
 }
 
-type Action = 'approve' | 'requestChanges' | 'reject' | 'suspend' | 'reinstate';
+type Action = 'approve' | 'requestChanges' | 'reject' | 'reopen' | 'suspend' | 'reinstate';
 
 const ACTIONS: Record<Action, { button: string; done: string }> = {
   approve: { button: 'Approve', done: 'Approved. The owner gets an email.' },
   requestChanges: { button: 'Request changes', done: 'Sent back to the owner, who gets an email with your reason.' },
   reject: { button: 'Reject', done: 'Rejected. The owner gets an email with your reason.' },
+  reopen: { button: 'Reopen', done: 'Reopened. It waits for your decision again, and the owner gets an email with your reason.' },
   suspend: { button: 'Suspend', done: 'Suspended. The owner gets an email with your reason.' },
   reinstate: { button: 'Reinstate', done: 'Reinstated. Customers can find this salon again, and the owner gets an email.' },
 };
@@ -134,7 +138,7 @@ const POSSIBLE: Record<SalonBusinessStatus, Action[]> = {
   CHANGES_REQUESTED: ['approve', 'reject'],
   ACTIVE: ['suspend'],
   SUSPENDED: ['reinstate'],
-  REJECTED: [],
+  REJECTED: ['reopen'],
   DEACTIVATED: [],
 };
 
@@ -143,6 +147,7 @@ function decide({ id, version }: PlatformSalonDetails, action: Action, reason: s
     case 'approve': return platformApi.approve(id, reason, version);
     case 'requestChanges': return platformApi.requestChanges(id, reason);
     case 'reject': return platformApi.reject(id, reason);
+    case 'reopen': return platformApi.reopen(id, reason);
     case 'suspend': return platformApi.suspend(id, reason);
     case 'reinstate': return platformApi.reinstate(id, reason);
   }
@@ -182,7 +187,7 @@ function Decision({ salon, onResult }: { salon: PlatformSalonDetails; onResult: 
   if (actions.length === 0) return null;
 
   return (
-    <Section title={salon.status === 'ACTIVE' || salon.status === 'SUSPENDED' ? 'Change the status' : 'Your decision'}>
+    <Section title={actions.includes('reject') ? 'Your decision' : 'Change the status'}>
       <div className="space-y-4 border border-ink bg-paper p-5">
         <TextAreaField
           label="Reason"
@@ -203,7 +208,7 @@ function Decision({ salon, onResult }: { salon: PlatformSalonDetails; onResult: 
         {checking === 'reject' && (
           <div className="space-y-4 border border-ink p-4">
             <h3 className="font-display text-xl">Reject {salon.displayName}?</h3>
-            <p className="text-sm">This can't be undone: a rejected salon can't be sent for review again. If the owner can still fix it, request changes.</p>
+            <p className="text-sm">The owner can't send a rejected salon for review again; only an admin can reopen it. If the owner can still fix it, request changes.</p>
             <div className="flex flex-wrap gap-3">
               <Button disabled={!reason.trim() || decision.isPending} onClick={() => decision.mutate('reject')}>
                 {decision.isPending ? 'Saving…' : 'Reject salon'}
@@ -217,7 +222,7 @@ function Decision({ salon, onResult }: { salon: PlatformSalonDetails; onResult: 
             {actions.map((action) => (
               <Button
                 key={action}
-                variant={action === 'approve' || action === 'reinstate' ? 'primary' : 'outline'}
+                variant={action === 'approve' || action === 'reinstate' || action === 'reopen' ? 'primary' : 'outline'}
                 disabled={(action !== 'approve' && !reason.trim()) || decision.isPending}
                 onClick={() => (action === 'suspend' || action === 'reject' ? setChecking(action) : decision.mutate(action))}
               >
