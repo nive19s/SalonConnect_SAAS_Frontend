@@ -3,7 +3,11 @@
  * A name that is missing here is shown as it is.
  */
 const LABELS: Record<string, string> = {
+  'platform.access': 'opened a page of the Glamora team',
   'platform.activity.view': 'opened the activity log',
+  'platform.booking.cancel': 'cancelled a booking of a blocked account',
+  'platform.booking.reveal_contact': 'looked at the contact details of a booking',
+  'platform.booking.view': 'looked for a booking',
   'platform.customer.block': 'blocked an account',
   'platform.customer.list': 'looked for customers',
   'platform.customer.reveal_contact': 'looked at contact details',
@@ -17,12 +21,18 @@ const LABELS: Record<string, string> = {
   'platform.review.restore': 'showed a hidden review again',
   'platform.review_report.dismiss': 'dismissed a report about a review',
   'platform.salon.list': 'opened the list of salons',
+  'platform.salon.reopen': 'reopened a rejected salon',
   'platform.salon.view': 'opened a salon',
+  'platform.team.add': 'added someone to the Glamora team',
+  'platform.team.change': 'changed someone\'s role on the Glamora team',
+  'platform.team.list': 'opened the Glamora team',
+  'platform.team.remove': 'took someone off the Glamora team',
   'platform_role.grant': 'gave an account platform admin access',
 
   'salon_business.approve': 'approved a salon',
   'salon_business.request_changes': 'asked a salon for changes',
   'salon_business.reject': 'rejected a salon',
+  'salon_business.reopen': 'reopened a rejected salon',
   'salon_business.suspend': 'suspended a salon',
   'salon_business.reinstate': 'reinstated a salon',
   'salon_business.register': 'registered a salon',

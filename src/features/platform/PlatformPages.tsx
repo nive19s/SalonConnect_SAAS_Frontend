@@ -1,30 +1,55 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, matchPath, Outlet, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { reviewsApi } from '@/api/reviews.api';
 import { userMessage } from '@/api/errors';
-import type { ReviewStatus } from '@/api/types';
+import type { ReviewStatus, TeamRole } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextAreaField } from '@/components/ui/Form';
 import Pager from '@/components/ui/Pager';
 import Spinner from '@/components/ui/Spinner';
-import PortalLayout from '@/components/portal/PortalLayout';
+import PortalLayout, { type PortalNavItem } from '@/components/portal/PortalLayout';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { Star } from '@/components/ui/Icons';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { teamRole, userRoleLabel } from '@/lib/identity';
 
-export const PlatformLayout = () => (
-  <PortalLayout
-    title="Platform admin"
-    nav={[
-      { label: 'Overview', to: '/platform', end: true },
-      { label: 'Salons', to: '/platform/salons' },
-      { label: 'Reviews', to: '/platform/reviews' },
-      { label: 'Customers', to: '/platform/customers' },
-      { label: 'Reports', to: '/platform/reports' },
-      { label: 'Activity log', to: '/platform/activity' },
-    ]}
-  />
-);
+/** The menu, and who can open each page. An admin can open them all. The API checks this too. */
+const NAV: (PortalNavItem & { also: TeamRole[] })[] = [
+  { label: 'Overview', to: '/platform', end: true, also: ['PLATFORM_SUPPORT', 'PLATFORM_FINANCE'] },
+  { label: 'Salons', to: '/platform/salons', also: ['PLATFORM_SUPPORT', 'PLATFORM_FINANCE'] },
+  { label: 'Reviews', to: '/platform/reviews', also: ['PLATFORM_SUPPORT'] },
+  { label: 'Bookings', to: '/platform/bookings', also: ['PLATFORM_SUPPORT'] },
+  { label: 'Customers', to: '/platform/customers', also: ['PLATFORM_SUPPORT'] },
+  { label: 'Reports', to: '/platform/reports', also: ['PLATFORM_FINANCE'] },
+  { label: 'Activity log', to: '/platform/activity', also: [] },
+  { label: 'Team', to: '/platform/team', also: [] },
+];
+
+export function PlatformLayout() {
+  const { me } = useAuth();
+  const { pathname } = useLocation();
+  const role = teamRole(me);
+  if (!me || !role) return null;
+
+  const canOpen = (page: (typeof NAV)[number]) => role === 'PLATFORM_ADMIN' || page.also.includes(role);
+  const page = NAV.find((item) => matchPath({ path: item.to, end: item.end ?? false }, pathname));
+  return (
+    <PortalLayout title={userRoleLabel(me, null)} nav={NAV.filter(canOpen)}>
+      {page && !canOpen(page) ? <NoAccess /> : <Outlet />}
+    </PortalLayout>
+  );
+}
+
+function NoAccess() {
+  return (
+    <div className="max-w-md">
+      <h1 className="font-display text-4xl">No access</h1>
+      <p className="mt-3 text-ash">Your role on the Glamora team does not include this page. Ask an admin if you need it.</p>
+      <Button to="/platform" className="mt-6">Back to the overview</Button>
+    </div>
+  );
+}
 
 type ReviewFilter = 'REPORTED' | 'ALL' | 'PUBLISHED' | 'HIDDEN';
 

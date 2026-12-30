@@ -7,15 +7,17 @@ import type { BookingStatus, CustomerDetails } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice, TextAreaField } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { statusLabel } from '@/lib/bookingStatus';
-import { salonRoleLabel } from '@/lib/identity';
+import { salonRoleLabel, teamRole } from '@/lib/identity';
 import { BackLink, countOf, Fact, formatCount, formatOwnDate, formatOwnMoment, Section, Tag } from './parts';
 
 export default function CustomerDetailPage() {
   const { customerId = '' } = useParams();
   const query = useQuery({ queryKey: ['platform-customer', customerId], queryFn: () => platformApi.getCustomer(customerId), staleTime: 0 });
   const customer = query.data;
+  const canBlock = teamRole(useAuth().me) === 'PLATFORM_ADMIN';
   useDocumentTitle(customer?.fullName ?? 'Customer');
 
   return (
@@ -35,7 +37,7 @@ export default function CustomerDetailPage() {
           <Contact key={customer.id} customer={customer} />
           <Bookings customer={customer} />
           {customer.teams.length > 0 && <Teams customer={customer} />}
-          <Access key={`${customer.id}-${customer.blocked}`} customer={customer} />
+          {canBlock && <Access key={`${customer.id}-${customer.blocked}`} customer={customer} />}
           {customer.history.length > 0 && <History customer={customer} />}
         </>
       )}
@@ -104,9 +106,12 @@ function Teams({ customer }: { customer: CustomerDetails }) {
 function Access({ customer }: { customer: CustomerDetails }) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
+  const [cancelVisits, setCancelVisits] = useState(false);
   const [open, setOpen] = useState(false);
   const change = useMutation({
-    mutationFn: () => (customer.blocked ? platformApi.unblock : platformApi.block)(customer.id, reason.trim()),
+    mutationFn: () => (customer.blocked
+      ? platformApi.unblock(customer.id, reason.trim())
+      : platformApi.block(customer.id, reason.trim(), cancelVisits)),
     onSettled: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: ['platform-customer', customer.id] }),
       queryClient.invalidateQueries({ queryKey: ['platform-customers'] }),
@@ -114,6 +119,7 @@ function Access({ customer }: { customer: CustomerDetails }) {
     ]),
   });
   const verb = customer.blocked ? 'Unblock' : 'Block';
+  const visits = customer.upcomingBookings;
 
   return (
     <Section title="Access">
@@ -124,19 +130,29 @@ function Access({ customer }: { customer: CustomerDetails }) {
         >
           <h3 className="font-display text-xl">{verb} {customer.fullName}?</h3>
           {customer.blocked
-            ? <p className="text-sm">They can sign in and book again.</p>
+            ? <p className="text-sm">They can sign in and book again, and get an email about it. Your reason is not in it.</p>
             : (
               <ul className="list-disc space-y-1 pl-5 text-sm">
                 <li>They can't sign in any more. If they are signed in now, that can take up to 15 minutes to end.</li>
-                {customer.upcomingBookings > 0 && (
-                  <li>{countOf(customer.upcomingBookings, 'visit')} still to come {customer.upcomingBookings === 1 ? 'stays' : 'stay'} in place. The salon can cancel {customer.upcomingBookings === 1 ? 'it' : 'them'}.</li>
-                )}
                 {customer.teams.length > 0 && (
                   <li>They also lose access to {customer.teams.map((team) => team.salonName ?? 'a salon').join(', ')}, where they work.</li>
                 )}
-                <li>They get no message about this.</li>
+                <li>They get an email about it. Your reason is not in it.</li>
               </ul>
             )}
+          {!customer.blocked && visits > 0 && (
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-1" checked={cancelVisits} onChange={(event) => setCancelVisits(event.target.checked)} />
+              <span>
+                Also cancel {countOf(visits, 'visit')} still to come
+                <span className="block text-ash">
+                  {cancelVisits
+                    ? 'The salons get an email for each visit, and the times are free again.'
+                    : `If not, ${visits === 1 ? 'the visit stays' : 'the visits stay'} in place and only the salon can cancel.`}
+                </span>
+              </span>
+            </label>
+          )}
           <TextAreaField label="Reason" hint="Only Glamora sees this." maxLength={500} required value={reason} onChange={(event) => setReason(event.target.value)} />
           {change.isError && <Notice>{userMessage(change.error, 'We could not change this account.')}</Notice>}
           <div className="flex flex-wrap gap-3">

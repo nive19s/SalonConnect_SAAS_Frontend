@@ -20,7 +20,7 @@ Reviewed against the current backend API inventory.
 - Keeping, moving or cancelling the bookings that a change breaks: opening hours, special days, staff hours, time off, services, who does them, and blocking, removing or changing the access of a team member (`useBookingClash`).
 - Branch publication controls for salon managers; only approved salons and active published branches are public.
 - Salon member listing, invitations, invitation cancellation and acceptance; changing a member's role, job title and branches, blocking and unblocking, and removing them.
-- Platform salon review queue and approve, request-changes, reject, suspend, and reinstate actions. Suspending first shows how many upcoming bookings the salon has.
+- Platform salon review queue and approve, request-changes, reject, reopen, suspend, and reinstate actions. Suspending first shows how many upcoming bookings the salon has.
 
 The backend emails account links, invitations, salon decisions and booking messages (its README, section 4.10). With its local profile the invitation link is also shown to the salon admin.
 
@@ -30,7 +30,7 @@ The backend emails account links, invitations, salon decisions and booking messa
 2. **Manager stylist assignment:** expose existing branch-specific staff/service eligibility APIs in the salon management UI where still missing.
 3. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
 4. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.
-5. **Platform operations:** customer administration, dashboards, reports and policy controls.
+5. **Platform operations:** disputes and policy controls. People can't change their own name or phone number, and there is no screen to export, correct or delete someone's data.
 6. **Communications:** in-app messages, notification preferences and phone verification.
 
 ## Partial frontend capabilities
@@ -38,5 +38,5 @@ The backend emails account links, invitations, salon decisions and booking messa
 - Salon details: the web address, country and currency cannot be changed, nor the registered name once the salon is approved.
 - Branch management lists, creates, edits and publishes/unpublishes branches; there is no API to close or delete one. The API refuses a new time zone while the branch has upcoming bookings.
 - Team invitations can be accepted only by a signed-in user whose email matches the invitation.
-- Platform review requires the startup-provisioned `PLATFORM_ADMIN`; there is no API for creating the first platform admin.
+- The first `PLATFORM_ADMIN` comes from the API's startup settings; after that, admins give roles on `/platform/team`.
 - Reschedule UI supports same-branch/same-service time changes (MVP); cross-service/branch reschedule needs a dedicated flow.

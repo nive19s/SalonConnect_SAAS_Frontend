@@ -3,15 +3,18 @@ import type {
   Activity,
   BookingReport,
   BookingStatus,
-  CustomerContactDetails,
+  ContactDetails,
   CustomerDetails,
   CustomerSummary,
   PageResponse,
+  PlatformBooking,
   PlatformOverview,
   PlatformSalonDetails,
   PlatformSalonSummary,
   SalonBusiness,
   SalonBusinessStatus,
+  TeamMember,
+  TeamRole,
   UpcomingBookings,
 } from './types';
 
@@ -49,6 +52,8 @@ export const platformApi = {
   approve: (salonId: string, reason: string, version: number) => decide(salonId, 'approve', reason, version),
   requestChanges: (salonId: string, reason: string) => decide(salonId, 'request-changes', reason),
   reject: (salonId: string, reason: string) => decide(salonId, 'reject', reason),
+  /** Puts a rejected salon back in the queue. */
+  reopen: (salonId: string, reason: string) => decide(salonId, 'reopen', reason),
   upcomingBookings: (salonId: string) =>
     request<UpcomingBookings>(`${ROOT}/salon-businesses/${salonId}/upcoming-bookings`),
   suspend: (salonId: string, reason: string) => decide(salonId, 'suspend', reason),
@@ -59,11 +64,16 @@ export const platformApi = {
   getCustomer: (customerId: string) => request<CustomerDetails>(`${ROOT}/customers/${customerId}`),
   /** The API keeps a record of who looked. */
   revealContactDetails: (customerId: string) =>
-    request<CustomerContactDetails>(`${ROOT}/customers/${customerId}/contact-details`, { method: 'POST' }),
-  block: (customerId: string, reason: string) =>
-    request<CustomerDetails>(`${ROOT}/customers/${customerId}/block`, { method: 'POST', body: { reason } }),
+    request<ContactDetails>(`${ROOT}/customers/${customerId}/contact-details`, { method: 'POST' }),
+  block: (customerId: string, reason: string, cancelUpcomingBookings: boolean) =>
+    request<CustomerDetails>(`${ROOT}/customers/${customerId}/block`, { method: 'POST', body: { reason, cancelUpcomingBookings } }),
   unblock: (customerId: string, reason: string) =>
     request<CustomerDetails>(`${ROOT}/customers/${customerId}/unblock`, { method: 'POST', body: { reason } }),
+
+  getBooking: (reference: string) => request<PlatformBooking>(`${ROOT}/bookings/${encodeURIComponent(reference)}`),
+  /** The API keeps a record of who looked. */
+  revealBookingContact: (reference: string) =>
+    request<ContactDetails>(`${ROOT}/bookings/${encodeURIComponent(reference)}/contact-details`, { method: 'POST' }),
 
   bookingReport: (filters: ReportFilters & { page?: number }) =>
     request<BookingReport>(`${ROOT}/reports/bookings${query({ ...filters, timezone: Temporal.Now.timeZoneId() })}`),
@@ -71,6 +81,13 @@ export const platformApi = {
     requestFile(`${ROOT}/reports/bookings/export${query({ from, to, salonBusinessId, status })}`),
 
   activity: (filters: ActivityFilters) => request<PageResponse<Activity>>(`${ROOT}/activity${query(filters)}`),
+
+  team: () => request<TeamMember[]>(`${ROOT}/team`),
+  addTeamMember: (email: string, role: TeamRole) =>
+    request<TeamMember>(`${ROOT}/team`, { method: 'POST', body: { email, role } }),
+  changeTeamRole: (userId: string, role: TeamRole) =>
+    request<TeamMember>(`${ROOT}/team/${userId}`, { method: 'PUT', body: { role } }),
+  removeTeamMember: (userId: string) => request<void>(`${ROOT}/team/${userId}`, { method: 'DELETE' }),
 };
 
 function decide(salonId: string, action: string, reason: string, version?: number) {

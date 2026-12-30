@@ -2,7 +2,9 @@
 // Run `npm run gen:api` against a running backend to produce src/api/schema.d.ts
 // and migrate these hand-written types to the generated ones.
 
-export type PlatformRole = 'CUSTOMER' | 'PLATFORM_ADMIN' | 'PLATFORM_SUPPORT' | 'PLATFORM_FINANCE';
+/** What someone on Glamora's own team may do. An admin may do everything. */
+export type TeamRole = 'PLATFORM_ADMIN' | 'PLATFORM_SUPPORT' | 'PLATFORM_FINANCE';
+export type PlatformRole = 'CUSTOMER' | TeamRole;
 export type SalonRole = 'OWNER' | 'MANAGER' | 'RECEPTIONIST' | 'STAFF';
 export type SalonBusinessStatus =
   | 'PENDING_APPROVAL'
@@ -714,9 +716,52 @@ export interface CustomerDetails extends Omit<CustomerSummary, 'salonTeams'> {
   history: { blocked: boolean; reason: string | null; changedByName: string | null; changedAt: string }[];
 }
 
-export interface CustomerContactDetails {
-  email: string;
+export interface ContactDetails {
+  email: string | null;
   phone: string | null;
+}
+
+/** One booking, looked up by its reference. */
+export interface PlatformBooking {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  salonBusinessId: string;
+  salonName: string | null;
+  branchName: string;
+  branchTimezone: string;
+  serviceName: string;
+  staffName: string;
+  startsAt: string;
+  endsAt: string;
+  price: number;
+  currencyCode: string;
+  createdAt: string;
+  /** When a request ends if the salon does not answer. */
+  expiresAt: string | null;
+  bookedBySalon: boolean;
+  /** Null when the salon made the booking, and for Glamora's own staff. */
+  customerUserId: string | null;
+  customerName: string;
+  maskedEmail: string | null;
+  maskedPhone: string | null;
+  /** Oldest first. */
+  history: {
+    toStatus: BookingStatus;
+    reason: string | null;
+    automatic: boolean;
+    changedByName: string | null;
+    changedAt: string;
+  }[];
+}
+
+export interface TeamMember {
+  userId: string;
+  fullName: string;
+  email: string;
+  role: TeamRole;
+  /** An admin named in the server settings, who can't be changed here. */
+  configured: boolean;
 }
 
 /** The counts after `bookings` add up to it. */

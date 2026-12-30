@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyServerErrors } from '@/lib/formErrors';
 import { normalizePhone } from '@/lib/phone';
@@ -42,6 +43,11 @@ export default function RegisterForm({ onSuccess }: { onSuccess: (me: MeResponse
       <TextField label="Mobile number (optional)" type="tel" inputMode="tel" autoComplete="tel" placeholder="077 123 4567" error={errors.phone?.message} {...register('phone')} />
       <TextField label="Password" type="password" autoComplete="new-password" hint="At least 8 characters." error={errors.password?.message} {...register('password')} />
       <TextField label="Confirm password" type="password" autoComplete="new-password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
+      {/* In a new tab, so what is typed here stays */}
+      <p className="text-sm text-ash">
+        By creating an account you agree to our <Link to="/terms" target="_blank" className="link-underline text-ink">terms</Link>.
+        Our <Link to="/privacy" target="_blank" className="link-underline text-ink">privacy notice</Link> says what we do with your details.
+      </p>
       <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">
         {isSubmitting ? 'Creating account…' : 'Create account'}
       </Button>

@@ -20,7 +20,10 @@ import { useActiveSalon } from './ActiveSalon';
 import { useBookingClash } from './useBookingClash';
 
 type CategoryDraft = { name: string; description: string; active: boolean };
-type ServiceDraft = { category: string; name: string; description: string; durationMinutes: string; price: string };
+type ServiceDraft = {
+  category: string; name: string; description: string; durationMinutes: string; price: string;
+  bufferBeforeMinutes: string; bufferAfterMinutes: string;
+};
 type OfferingDraft = { serviceId: string; price: string; durationMinutes: string };
 type CategorySave =
   | { kind: 'create'; body: ServiceCategoryRequest }
@@ -30,7 +33,11 @@ type ServiceSave =
   | { kind: 'update'; id: string; body: UpdateSalonServiceRequest };
 
 const emptyCategory: CategoryDraft = { name: '', description: '', active: true };
-const emptyService: ServiceDraft = { category: '', name: '', description: '', durationMinutes: '30', price: '' };
+const emptyService: ServiceDraft = {
+  category: '', name: '', description: '', durationMinutes: '30', price: '', bufferBeforeMinutes: '0', bufferAfterMinutes: '0',
+};
+const MAX_GAP_MINUTES = 240;
+const isGap = (minutes: number): boolean => Number.isInteger(minutes) && minutes >= 0 && minutes <= MAX_GAP_MINUTES;
 const emptyOffering: OfferingDraft = { serviceId: '', price: '', durationMinutes: '' };
 
 export default function ServicesPage() {
@@ -221,12 +228,22 @@ export default function ServicesPage() {
       setError('Enter a service name, a price of 0 or more, and a duration between 5 and 720 minutes.');
       return;
     }
+    // Empty is no gap
+    const bufferBeforeMinutes = Number(serviceDraft.bufferBeforeMinutes);
+    const bufferAfterMinutes = Number(serviceDraft.bufferAfterMinutes);
+    if (!isGap(bufferBeforeMinutes) || !isGap(bufferAfterMinutes)) {
+      setError(`Enter a time before and after the visit between 0 and ${MAX_GAP_MINUTES} minutes.`);
+      return;
+    }
     const base = {
       name: serviceDraft.name.trim(),
       description: serviceDraft.description.trim() || undefined,
       category: serviceDraft.category || undefined,
       durationMinutes,
       price,
+      // Always sent: the API takes a missing gap as none
+      bufferBeforeMinutes,
+      bufferAfterMinutes,
     };
     if (editingServiceId) {
       const existingService = services.find((service) => service.id === editingServiceId);
@@ -331,6 +348,8 @@ export default function ServicesPage() {
               <TextAreaField label="Description (optional)" name="description" maxLength={2000} value={serviceDraft.description} onChange={(event) => setServiceDraft({ ...serviceDraft, description: event.target.value })} />
               <TextField label="Default duration (minutes)" name="durationMinutes" type="number" min={5} max={720} required value={serviceDraft.durationMinutes} onChange={(event) => setServiceDraft({ ...serviceDraft, durationMinutes: event.target.value })} />
               <TextField label={`Default price (${salon?.defaultCurrency ?? ''})`} name="price" type="number" min={0} step="0.01" required value={serviceDraft.price} onChange={(event) => setServiceDraft({ ...serviceDraft, price: event.target.value })} />
+              <TextField label="Time before the visit (minutes)" hint="To prepare. The team member can't be booked in this time." name="bufferBeforeMinutes" type="number" min={0} max={MAX_GAP_MINUTES} value={serviceDraft.bufferBeforeMinutes} onChange={(event) => setServiceDraft({ ...serviceDraft, bufferBeforeMinutes: event.target.value })} />
+              <TextField label="Time after the visit (minutes)" hint="To clean up. Changes only count for new bookings." name="bufferAfterMinutes" type="number" min={0} max={MAX_GAP_MINUTES} value={serviceDraft.bufferAfterMinutes} onChange={(event) => setServiceDraft({ ...serviceDraft, bufferAfterMinutes: event.target.value })} />
               <div className="flex items-center gap-3 sm:col-span-2">
                 <Button type="submit" disabled={serviceSave.isPending}>{serviceSave.isPending ? 'Saving…' : editingServiceId ? 'Save service' : 'Add service'}</Button>
                 {editingServiceId && <Button type="button" variant="outline" onClick={() => { setEditingServiceId(null); setServiceDraft(emptyService); }}>Cancel</Button>}
@@ -345,6 +364,8 @@ export default function ServicesPage() {
                       <p className="mt-1 text-sm text-ash">
                         {service.category ?? 'Uncategorised'}
                         {' · '}{service.durationMinutes} min · {service.price} {service.currency}
+                        {service.bufferBeforeMinutes > 0 && ` · ${service.bufferBeforeMinutes} min before`}
+                        {service.bufferAfterMinutes > 0 && ` · ${service.bufferAfterMinutes} min after`}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -355,6 +376,8 @@ export default function ServicesPage() {
                           description: service.description ?? '',
                           durationMinutes: String(service.durationMinutes),
                           price: String(service.price),
+                          bufferBeforeMinutes: String(service.bufferBeforeMinutes),
+                          bufferAfterMinutes: String(service.bufferAfterMinutes),
                         });
                         setEditingServiceId(service.id);
                       }}>Edit</Button>

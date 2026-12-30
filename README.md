@@ -46,7 +46,24 @@ See `docs/BACKEND_GAPS.md` for what the backend still needs.
 | `/salon/*` | salon owners, managers and receptionists; menu filtered by role | Salon dashboard, branches, settings, services and team |
 | `/staff/*` | STAFF members | Staff schedule placeholders |
 | `/salon-admin/*` `/beautician/*` | legacy route aliases | Redirect to the role-based salon or staff portal |
-| `/platform/*` | platform admins | Overview, salon approval, review moderation, customers, reports and activity log |
+| `/platform/*` | Glamora's own team; menu filtered by role | Overview, salon approval, review moderation, booking lookup, customers, reports, activity log and team |
+| `/privacy` `/terms` | everyone | Privacy notice and terms (drafts, see below) |
+
+## Legal pages
+
+`/privacy` and `/terms` say "Draft" until `approved` is set in `src/config/legal.ts`. Before Glamora goes live:
+
+1. Fill in the company details in that file. Whatever is empty shows as a marked gap on the page.
+2. Let a lawyer check both texts and write the parts marked "lawyer". Ask about:
+   - Notes to a salon can mention health, for example an allergy. Is extra consent needed?
+   - Reviews show the customer's full name and photo to everyone.
+   - Customers a salon books in itself never see the notice.
+   - Agreeing to the terms at sign-up isn't recorded.
+3. Set `effectiveDate` and `approved`.
+
+The duty to inform people (Personal Data Protection Act No. 9 of 2022, section 11 and Schedule V) starts on 1 January
+2027 (Gazette 2498/16). The part on people's rights has no start date yet. Keep the texts true to what the app does:
+change them when you add data, a provider or a retention period.
 
 ## Structure
 

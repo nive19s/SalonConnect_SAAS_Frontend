@@ -2,13 +2,14 @@ import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { platformApi } from '@/api/platform.api';
 import { userMessage } from '@/api/errors';
-import type { Activity } from '@/api/types';
+import type { Activity, TeamRole } from '@/api/types';
 import { Notice, SelectField, TextField } from '@/components/ui/Form';
 import Pager from '@/components/ui/Pager';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
 import { cn } from '@/lib/cn';
+import { TEAM_ROLE_NAMES } from '@/lib/identity';
 import { activityLabel } from './activityLabels';
 import { formatOwnMoment, PageHeader, Tag } from './parts';
 import SalonPicker from './SalonPicker';
@@ -76,12 +77,20 @@ export default function ActivityPage() {
   );
 }
 
-/** Ids mean nothing to the reader. The audit log itself still has them. */
-const withoutIds = (details: string | null): string => (details ?? '').replace(/\b\w+=[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, '').trim();
+/** Leaves out ids, which mean nothing to the reader; the audit log itself still has them. Names roles as we do elsewhere. */
+const readable = (details: string | null): string => (details ?? '')
+  .replace(/\b\w+=[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, '')
+  .replace(/^(role|requiredRole)=([A-Z_,]+)$/, (_all, key: string, roles: string) =>
+    `${key === 'role' ? 'Role' : 'Only for'}: ${roles.split(',').map((role) => TEAM_ROLE_NAMES[role as TeamRole] ?? role).join(', ')}`)
+  .trim();
+
+/** Glamora's own team has no customer page. */
+const isAboutTeam = (action: string): boolean => action === 'platform_role.grant' || action.startsWith('platform.team.');
 
 function Row({ activity }: { activity: Activity }) {
   const { targetId, targetName, salonBusinessId, salonName } = activity;
-  const details = withoutIds(activity.details);
+  const reference = activity.targetType === 'Booking' ? /\bref=(\S+)$/.exec(activity.details ?? '')?.[1] : undefined;
+  const details = readable(reference ? (activity.details ?? '').replace(/;?\s*ref=\S+$/, '') : activity.details);
   const who = activity.actorName ?? (activity.actorUserId ? 'An account that no longer exists' : 'Glamora (automatic)');
   return (
     <li className="grid gap-x-6 gap-y-1 p-4 sm:grid-cols-[12rem_1fr]">
@@ -91,10 +100,10 @@ function Row({ activity }: { activity: Activity }) {
           <span className="font-medium">{who}</span>{' '}
           {activity.denied ? <><Tag strong>Refused</Tag> tried this: {activityLabel(activity.action)}</> : activityLabel(activity.action)}
         </p>
-        {(targetName || salonBusinessId) && (
+        {(targetName || salonBusinessId || reference) && (
           <p className="flex flex-wrap gap-x-4">
-            {/* Glamora's own staff have no customer page */}
-            {activity.action === 'platform_role.grant' ? <span>{targetName}</span> : targetName && targetId !== activity.actorUserId && (
+            {reference && <Link to={`/platform/bookings?reference=${encodeURIComponent(reference)}`} className="link-underline">{reference}</Link>}
+            {isAboutTeam(activity.action) ? <span>{targetName}</span> : targetName && targetId !== activity.actorUserId && (
               <Link to={`/platform/customers/${targetId}`} className="link-underline">{targetName}</Link>
             )}
             {salonBusinessId && <Link to={`/platform/salons/${salonBusinessId}`} className="link-underline">{salonName ?? 'A salon'}</Link>}

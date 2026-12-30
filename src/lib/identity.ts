@@ -1,4 +1,4 @@
-import type { MeResponse, MembershipView, SalonRole } from '@/api/types';
+import type { MeResponse, MembershipView, SalonRole, TeamRole } from '@/api/types';
 
 export function salonRoleLabel(role: SalonRole, staffTitle?: string | null): string {
   switch (role) {
@@ -13,8 +13,20 @@ export function salonRoleLabel(role: SalonRole, staffTitle?: string | null): str
   }
 }
 
+/** The roles on Glamora's own team, by the name we show. */
+export const TEAM_ROLE_NAMES: Record<TeamRole, string> = {
+  PLATFORM_ADMIN: 'Admin',
+  PLATFORM_SUPPORT: 'Support',
+  PLATFORM_FINANCE: 'Finance',
+};
+
+/** The role on Glamora's own team, or null for everyone else. */
+export const teamRole = (me: MeResponse | null): TeamRole | null =>
+  (Object.keys(TEAM_ROLE_NAMES) as TeamRole[]).find((role) => me?.roles.includes(role)) ?? null;
+
 export function userRoleLabel(me: MeResponse, activeSalonId: string | null): string {
-  if (me.roles.includes('PLATFORM_ADMIN')) return 'Platform administrator';
+  const role = teamRole(me);
+  if (role) return `Glamora ${TEAM_ROLE_NAMES[role].toLowerCase()}`;
 
   const activeMembership = me.memberships.find((membership) => membership.salonBusinessId === activeSalonId);
   if (activeMembership) return salonRoleLabel(activeMembership.role, activeMembership.staffTitle);
@@ -30,12 +42,10 @@ export function membershipRoleLabel(membership: MembershipView): string {
   return salonRoleLabel(membership.role, membership.staffTitle);
 }
 
-export const isPlatformAdmin = (me: MeResponse | null): boolean => me?.roles.includes('PLATFORM_ADMIN') ?? false;
-
 /** Where this person's dashboard is, or null for visitors and customers, who do not have one. */
 export function dashboardPath(me: MeResponse | null): string | null {
   if (!me) return null;
-  if (isPlatformAdmin(me)) return '/platform';
+  if (teamRole(me)) return '/platform';
   return me.memberships.length > 0 ? '/dashboard' : null;
 }
 

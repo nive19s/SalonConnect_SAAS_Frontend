@@ -16,7 +16,8 @@ export const STATUS_TEXT: Record<SalonBusinessStatus, { title: string; body: str
   DEACTIVATED: { title: 'Deactivated', body: 'This salon is deactivated.' },
 };
 
-const SHOWS_REASON: SalonBusinessStatus[] = ['CHANGES_REQUESTED', 'REJECTED', 'SUSPENDED'];
+// PENDING_APPROVAL has a reason only after an admin reopened a rejected salon
+const SHOWS_REASON: SalonBusinessStatus[] = ['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'REJECTED', 'SUSPENDED'];
 
 /** Where the salon is in the approval process, why, and (for owners) what to do next. */
 export default function ReviewStatus({ salon, onSettingsPage = false }: { salon: SalonBusiness; onSettingsPage?: boolean }) {

@@ -8,7 +8,7 @@ import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { setStoredActiveSalonId } from '@/lib/activeSalonStorage';
-import { membershipRoleLabel } from '@/lib/identity';
+import { membershipRoleLabel, teamRole } from '@/lib/identity';
 import { useAuth } from '@/features/auth/AuthProvider';
 import type { MembershipView } from '@/api/types';
 
@@ -19,13 +19,13 @@ export default function DashboardEntryPage() {
   useDocumentTitle('Choose a dashboard');
   const { me } = useAuth();
   const memberships = me?.memberships ?? [];
-  const isPlatformAdmin = me?.roles.includes('PLATFORM_ADMIN') ?? false;
+  const worksForGlamora = teamRole(me) !== null;
   const [readySalonId, setReadySalonId] = useState<string | null>(null);
   const salonQueries = useQueries({
     queries: memberships.map((membership) => ({
       queryKey: ['salon', membership.salonBusinessId],
       queryFn: () => salonApi.get(membership.salonBusinessId),
-      enabled: memberships.length > 1 && !isPlatformAdmin,
+      enabled: memberships.length > 1 && !worksForGlamora,
       staleTime: 60_000,
     })),
   });
@@ -39,7 +39,7 @@ export default function DashboardEntryPage() {
   }, [memberships]);
 
   if (!me) return null;
-  if (isPlatformAdmin) return <Navigate to="/platform" replace />;
+  if (worksForGlamora) return <Navigate to="/platform" replace />;
   if (memberships.length === 0) return <Navigate to="/account" replace />;
   if (memberships.length === 1) {
     const membership = memberships[0];

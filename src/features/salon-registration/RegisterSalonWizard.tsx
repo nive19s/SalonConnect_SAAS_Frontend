@@ -180,7 +180,10 @@ export default function RegisterSalonWizard() {
                 <ResendVerification />
               </div>
             )}
-            <p className="text-sm text-ash">By submitting you confirm these details are correct. Your salon starts as “pending approval”.</p>
+            <p className="text-sm text-ash">
+              By submitting you confirm these details are correct, and that you agree to
+              our <Link to="/terms" target="_blank" className="link-underline text-ink">terms</Link>. Your salon starts as “pending approval”.
+            </p>
             <div className="flex gap-3">
               <Button variant="outline" size="lg" onClick={() => patch({ step: 2 })} disabled={submitting}>Back</Button>
               <Button size="lg" onClick={() => void submit()} disabled={submitting}>
