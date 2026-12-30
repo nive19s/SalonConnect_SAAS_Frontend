@@ -7,6 +7,8 @@ import Button from '@/components/ui/Button';
 import PortalLayout from '@/components/portal/PortalLayout';
 import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
+import { statusLabel } from '@/lib/bookingStatus';
+import { todayInZone } from '@/lib/dates';
 import { formatBookingDate, formatSlotTime } from '@/lib/format';
 import { salonRoleLabel } from '@/lib/identity';
 import { ActiveSalonProvider, useActiveSalon } from './ActiveSalon';
@@ -35,13 +37,14 @@ export function BeauticianLayout() {
   );
 }
 
+/** By day at the branch. The bookings must already be in order. */
 function groupByDate(items: BookingRecord[]) {
   const map = new Map<string, BookingRecord[]>();
   for (const b of items) {
-    const key = b.startsAt.slice(0, 10);
+    const key = formatBookingDate(b.startsAt, b.branchTimezone);
     map.set(key, [...(map.get(key) ?? []), b]);
   }
-  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  return [...map.entries()];
 }
 
 function can(action: 'check-in' | 'start' | 'complete' | 'no-show', status: BookingStatus) {
@@ -55,7 +58,7 @@ function Actions({ salonId, booking }: { salonId: string; booking: BookingRecord
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['staff-bookings', salonId] }); },
   });
   const actions = (['check-in', 'start', 'complete', 'no-show'] as const).filter((a) => can(a, booking.status));
-  if (actions.length === 0) return <span className="border border-line px-2 py-1 text-xs">{booking.status}</span>;
+  if (actions.length === 0) return <span className="border border-line px-2 py-1 text-xs">{statusLabel(booking.status)}</span>;
   return (
     <div className="flex flex-wrap gap-2">
       {actions.map((a) => (
@@ -69,7 +72,7 @@ function Actions({ salonId, booking }: { salonId: string; booking: BookingRecord
 export function BeauticianToday() {
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInZone();
   const query = useQuery({ queryKey: ['staff-bookings', salonId, today], queryFn: () => bookingsApi.listForStaff(salonId, { from: today, to: today, size: 100 }) });
   const todays = (query.data?.items ?? []).filter((b) => !['CANCELLED', 'REJECTED', 'EXPIRED', 'NO_SHOW'].includes(b.status));
 
@@ -105,7 +108,11 @@ export function BeauticianToday() {
 export function BeauticianSchedule() {
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
-  const query = useQuery({ queryKey: ['staff-bookings', salonId], queryFn: () => bookingsApi.listForStaff(salonId, { size: 100 }) });
+  const today = todayInZone();
+  const query = useQuery({
+    queryKey: ['staff-bookings', salonId, 'upcoming', today],
+    queryFn: () => bookingsApi.listAllForStaff(salonId, { from: today }),
+  });
   const upcoming = (query.data?.items ?? []).filter((b) => !['CANCELLED', 'REJECTED', 'EXPIRED', 'NO_SHOW', 'COMPLETED'].includes(b.status));
   const grouped = groupByDate(upcoming);
 
@@ -121,7 +128,7 @@ export function BeauticianSchedule() {
       {!query.isLoading && grouped.length === 0 && <Notice tone="info">No upcoming appointments.</Notice>}
       {grouped.map(([date, items]) => (
         <section key={date} className="space-y-3">
-          <h2 className="text-sm font-medium text-ash">{formatBookingDate(items[0].startsAt, items[0].branchTimezone)}</h2>
+          <h2 className="text-sm font-medium text-ash">{date}</h2>
           <ul className="space-y-3">
             {items.map((b) => (
               <li key={b.id} className="border border-line bg-paper p-4">

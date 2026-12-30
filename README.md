@@ -46,7 +46,7 @@ See `docs/BACKEND_GAPS.md` for what the backend still needs.
 | `/salon/*` | salon owners, managers and receptionists; menu filtered by role | Salon dashboard, branches, settings, services and team |
 | `/staff/*` | STAFF members | Staff schedule placeholders |
 | `/salon-admin/*` `/beautician/*` | legacy route aliases | Redirect to the role-based salon or staff portal |
-| `/platform/*` | platform admins | Salon review; other platform tools are placeholders |
+| `/platform/*` | platform admins | Overview, salon approval, review moderation, customers, reports and activity log |
 
 ## Structure
 
@@ -92,7 +92,7 @@ in `src/data/media.js`; it is skipped for reduced-motion and Data Saver visitors
 
 ## Remaining backend dependencies
 
-Public salon search/profiles, staff schedules, availability, bookings, payments, email verification, and password reset are not available in the backend yet. The related public marketplace and booking flows remain mocked; account appointments, calendar, scheduling, reports, and customer-administration screens remain placeholders. Keep these flows clearly marked as demo/unavailable until their APIs ship.
+Public salon search/profiles, staff schedules, availability, bookings, payments, email verification, and password reset are not available in the backend yet. The related public marketplace and booking flows remain mocked; account appointments, calendar, and scheduling screens remain placeholders. Keep these flows clearly marked as demo/unavailable until their APIs ship.
 
 ## Next steps
 

@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { bookingsApi, type SalonBookingAction } from '@/api/bookings.api';
+import { bookingsApi, type SalonBookingAction, type SalonBookingFilters } from '@/api/bookings.api';
 import { catalogueApi } from '@/api/catalogue.api';
 import { membersApi } from '@/api/members.api';
 import { salonApi } from '@/api/salon.api';
 import { isApiError, userMessage } from '@/api/errors';
 import type { BookingRecord, BookingStatus, Branch, BranchOffering, SalonMember, StaffServiceEligibility } from '@/api/types';
 import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
+import { useUrlFilters } from '@/hooks/useUrlFilters';
 import { useActiveSalon } from './ActiveSalon';
 import Button from '@/components/ui/Button';
 import { Notice, SelectField, TextField } from '@/components/ui/Form';
+import Pager from '@/components/ui/Pager';
 import Spinner from '@/components/ui/Spinner';
 import { formatMoment } from '@/lib/bookingRules';
 import { statusLabel } from '@/lib/bookingStatus';
+import { todayInZone } from '@/lib/dates';
 import { formatBookingDate, formatPrice, formatSlotTime } from '@/lib/format';
 
 const STATUSES: BookingStatus[] = ['PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS','COMPLETED','REJECTED','CANCELLED','EXPIRED','NO_SHOW'];
@@ -102,10 +104,15 @@ function BookingRow({ booking, onAction, onReschedule }: { booking: BookingRecor
 export const CalendarPage = () => {
   const { membership } = useActiveSalon();
   const salonId = membership.salonBusinessId;
-  const today = new Date().toISOString().slice(0,10);
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
-  const query = useQuery({ queryKey: ['salon-bookings', salonId, from, to], queryFn: () => bookingsApi.listForSalon(salonId, { from, to, size: 200 }) });
+  const [from, setFrom] = useState(() => todayInZone());
+  const [to, setTo] = useState(from);
+  const datesInOrder = !!from && !!to && from <= to;
+  const query = useQuery({
+    queryKey: ['salon-bookings', salonId, 'calendar', from, to],
+    queryFn: () => bookingsApi.listAllForSalon(salonId, { from, to, order: 'SOONEST_FIRST' }),
+    enabled: datesInOrder,
+  });
+  const notShown = query.data ? query.data.total - query.data.items.length : 0;
   const byStaff = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
     for (const b of query.data?.items ?? []) {
@@ -129,7 +136,9 @@ export const CalendarPage = () => {
       </header>
       {query.isLoading && <Spinner label="Loading calendar" />}
       {query.isError && <Notice>{userMessage(query.error, 'Could not load bookings.')}</Notice>}
-      {!query.isLoading && byStaff.length === 0 && <Notice tone="info">No bookings in this date range.</Notice>}
+      {!datesInOrder && <Notice>Choose a start date that is not after the end date.</Notice>}
+      {query.data && byStaff.length === 0 && <Notice tone="info">No bookings in this date range.</Notice>}
+      {notShown > 0 && <Notice>There are {notShown} more bookings in this date range than fit here. Choose fewer days to see them all.</Notice>}
       <div className="overflow-x-auto">
         <div className="grid min-w-[720px] gap-4" style={{ gridTemplateColumns: `repeat(${Math.max(byStaff.length, 1)}, minmax(180px, 1fr))` }}>
           {(byStaff.length ? byStaff : [['No staff', []] as [string, BookingRecord[]]]).map(([staff, items]) => (
@@ -138,7 +147,7 @@ export const CalendarPage = () => {
               <ul className="mt-4 space-y-2">
                 {items.map(b => (
                   <li key={b.id} className="rounded border border-line/70 p-2 text-sm">
-                    <div className="flex justify-between gap-2"><span className="font-medium">{formatSlotTime(b.startsAt, b.branchTimezone)}</span><span className="text-xs text-ash">{b.status}</span></div>
+                    <div className="flex justify-between gap-2"><span className="font-medium">{from !== to && `${formatBookingDate(b.startsAt, b.branchTimezone)}, `}{formatSlotTime(b.startsAt, b.branchTimezone)}</span><span className="text-xs text-ash">{statusLabel(b.status)}</span></div>
                     <p className="truncate">{b.serviceName}</p>
                     <p className="truncate text-ash">{b.customerName}</p>
                   </li>
@@ -153,13 +162,32 @@ export const CalendarPage = () => {
   );
 };
 
+const APPOINTMENTS_PER_PAGE = 20;
+
+type When = 'upcoming' | 'past' | 'dates';
+
+/** Today's visits stay under "upcoming" all day, so the ones that already started can still be completed. */
+function datesFor(when: When, from: string, to: string): Pick<SalonBookingFilters, 'from' | 'to' | 'order'> {
+  const today = todayInZone();
+  switch (when) {
+    case 'upcoming': return { from: today, order: 'SOONEST_FIRST' };
+    case 'past': return { to: Temporal.PlainDate.from(today).subtract({ days: 1 }).toString(), order: 'LATEST_FIRST' };
+    case 'dates': return { from: from || undefined, to: to || undefined, order: 'SOONEST_FIRST' };
+  }
+}
+
 export const AppointmentsAdminPage = () => {
   const { membership, salon } = useActiveSalon();
   const salonId = membership.salonBusinessId;
   const salonSlug = salon?.slug ?? '';
   const qc = useQueryClient();
-  const [params, setParams] = useSearchParams();
-  const status = STATUSES.find((s) => s === params.get('status')) ?? '';
+  const filters = useUrlFilters();
+  const { page } = filters;
+  const status = STATUSES.find((s) => s === filters.get('status')) ?? '';
+  const when: When = (['past', 'dates'] as const).find((w) => w === filters.get('when')) ?? 'upcoming';
+  const from = when === 'dates' ? filters.get('from') : '';
+  const to = when === 'dates' ? filters.get('to') : '';
+  const datesInOrder = !from || !to || from <= to;
   const [error, setError] = useState<string | null>(null);
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [walkIn, setWalkIn] = useState({ branchId: '', serviceId: '', staffUserId: '', startsAt: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' });
@@ -198,11 +226,14 @@ export const AppointmentsAdminPage = () => {
       })
       .catch(() => setStaff([]));
   }, [salonId, walkIn.branchId, walkIn.serviceId, serviceEligibilities]);
-  const query = useQuery({ queryKey: ['salon-bookings', salonId, status], queryFn: () => bookingsApi.listForSalon(salonId, { ...(status ? { status } : {}), size: 50 }) });
-  // Requests: the one that ends first comes first.
-  const items = status === 'PENDING'
-    ? [...(query.data?.items ?? [])].sort((a, b) => (a.expiresAt ?? a.startsAt).localeCompare(b.expiresAt ?? b.startsAt))
-    : query.data?.items ?? [];
+  const query = useQuery({
+    queryKey: ['salon-bookings', salonId, 'list', status, when, from, to, page],
+    queryFn: () => bookingsApi.listForSalon(salonId, {
+      ...datesFor(when, from, to), status: status || undefined, page, size: APPOINTMENTS_PER_PAGE,
+    }),
+    enabled: datesInOrder,
+  });
+  const items = query.data?.items ?? [];
   const create = useMutation({
     mutationFn: () => bookingsApi.createForSalon(salonId, { branchId: walkIn.branchId, serviceId: walkIn.serviceId, staffUserId: walkIn.staffUserId || null, startsAt: walkIn.startsAt, paymentMethod: 'PAY_AT_SALON', customerName: walkIn.customerName, customerPhone: walkIn.customerPhone, customerEmail: walkIn.customerEmail || null, notes: walkIn.notes || null }),
     onSuccess: async () => { setError(null); setShowWalkIn(false); setWalkIn({ branchId: '', serviceId: '', staffUserId: '', startsAt: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' }); await qc.invalidateQueries({ queryKey: ['salon-bookings', salonId] }); },
@@ -236,15 +267,7 @@ export const AppointmentsAdminPage = () => {
           <h1 className="font-display text-4xl">Appointments</h1>
           <p className="mt-2 text-ash">Answer requests, keep bookings up to date and move them to another time.</p>
         </div>
-        <div className="flex items-end gap-2">
-          <div className="w-52">
-            <SelectField label="Status" value={status} onChange={e => setParams(e.target.value ? { status: e.target.value } : {}, { replace: true })}>
-              <option value="">All statuses</option>
-              {STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
-            </SelectField>
-          </div>
-          <Button variant="outline" onClick={() => setShowWalkIn(v => !v)}>{showWalkIn ? 'Close walk-in' : 'New walk-in'}</Button>
-        </div>
+        <Button variant="outline" onClick={() => setShowWalkIn(v => !v)}>{showWalkIn ? 'Close walk-in' : 'New walk-in'}</Button>
       </header>
       {error && <Notice>{error}</Notice>}
       {showWalkIn && (
@@ -286,6 +309,24 @@ export const AppointmentsAdminPage = () => {
           <p className="text-xs text-ash">Pick a branch, a service and a free time. If you don't pick a staff member, someone who is free is assigned.</p>
         </div>
       )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SelectField label="When" value={when} onChange={(e) => filters.set({ when: e.target.value === 'upcoming' ? '' : e.target.value, from: e.target.value === 'dates' ? todayInZone() : '', to: '' })}>
+          <option value="upcoming">Today and later</option>
+          <option value="past">Before today</option>
+          <option value="dates">Choose dates</option>
+        </SelectField>
+        <SelectField label="Status" value={status} onChange={(e) => filters.set({ status: e.target.value })}>
+          <option value="">All statuses</option>
+          {STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
+        </SelectField>
+        {when === 'dates' && (
+          <>
+            <TextField type="date" label="From" value={from} onChange={(e) => filters.set({ from: e.target.value })} />
+            <TextField type="date" label="To" value={to} onChange={(e) => filters.set({ to: e.target.value })} />
+          </>
+        )}
+      </div>
+      {!datesInOrder && <Notice>Choose a start date that is not after the end date.</Notice>}
       {query.isLoading && <Spinner label="Loading appointments" />}
       {query.isError && <Notice>{userMessage(query.error, 'Could not load appointments.')}</Notice>}
       <ul className="space-y-4">
@@ -298,7 +339,8 @@ export const AppointmentsAdminPage = () => {
           />
         ))}
       </ul>
-      {!query.isLoading && items.length === 0 && <Notice tone="info">{status === 'PENDING' ? 'No requests are waiting for an answer.' : 'No appointments found.'}</Notice>}
+      {query.data && items.length === 0 && <Notice tone="info">{status === 'PENDING' ? 'No requests are waiting for an answer.' : 'No appointments found.'}</Notice>}
+      {query.data && <Pager page={page} totalPages={query.data.totalPages} busy={query.isFetching} onPage={filters.setPage} />}
     </div>
   );
 };

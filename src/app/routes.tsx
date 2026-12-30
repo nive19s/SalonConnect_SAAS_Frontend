@@ -47,11 +47,14 @@ const BeauticianSchedule = named(beauticianPages, 'BeauticianSchedule');
 
 const platformPages = () => import('@/features/platform/PlatformPages');
 const PlatformLayout = named(platformPages, 'PlatformLayout');
-const PlatformOverview = named(platformPages, 'PlatformOverview');
-const PlatformSalons = named(platformPages, 'PlatformSalons');
 const PlatformReviews = named(platformPages, 'PlatformReviews');
-const PlatformCustomers = named(platformPages, 'PlatformCustomers');
-const PlatformReports = named(platformPages, 'PlatformReports');
+const PlatformOverview = lazy(() => import('@/features/platform/OverviewPage'));
+const PlatformSalons = lazy(() => import('@/features/platform/SalonsPage'));
+const PlatformSalon = lazy(() => import('@/features/platform/SalonDetailPage'));
+const PlatformCustomers = lazy(() => import('@/features/platform/CustomersPage'));
+const PlatformCustomer = lazy(() => import('@/features/platform/CustomerDetailPage'));
+const PlatformReports = lazy(() => import('@/features/platform/ReportsPage'));
+const PlatformActivity = lazy(() => import('@/features/platform/ActivityPage'));
 
 function LegacyPortalRedirect({ from, to }: { from: string; to: string }) {
   const { pathname, search, hash } = useLocation();
@@ -128,9 +131,12 @@ export default function AppRoutes() {
         <Route path="platform" element={<RequirePlatformRole roles={['PLATFORM_ADMIN']}><PlatformLayout /></RequirePlatformRole>}>
           <Route index element={<PlatformOverview />} />
           <Route path="salons" element={<PlatformSalons />} />
+          <Route path="salons/:salonId" element={<PlatformSalon />} />
           <Route path="reviews" element={<PlatformReviews />} />
           <Route path="customers" element={<PlatformCustomers />} />
+          <Route path="customers/:customerId" element={<PlatformCustomer />} />
           <Route path="reports" element={<PlatformReports />} />
+          <Route path="activity" element={<PlatformActivity />} />
         </Route>
       </Routes>
     </Suspense>
