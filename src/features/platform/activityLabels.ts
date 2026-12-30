@@ -1,0 +1,108 @@
+/**
+ * What the names in the audit log mean, written so that "Kamala Perera" can stand in front.
+ * A name that is missing here is shown as it is.
+ */
+const LABELS: Record<string, string> = {
+  'platform.activity.view': 'opened the activity log',
+  'platform.customer.block': 'blocked an account',
+  'platform.customer.list': 'looked for customers',
+  'platform.customer.reveal_contact': 'looked at contact details',
+  'platform.customer.unblock': 'unblocked an account',
+  'platform.customer.view': 'opened a customer',
+  'platform.overview.view': 'opened the overview',
+  'platform.report.export': 'downloaded a report',
+  'platform.report.view': 'opened the reports',
+  'platform.review.hide': 'hid a review',
+  'platform.review.list': 'opened the reviews',
+  'platform.review.restore': 'showed a hidden review again',
+  'platform.review_report.dismiss': 'dismissed a report about a review',
+  'platform.salon.list': 'opened the list of salons',
+  'platform.salon.view': 'opened a salon',
+  'platform_role.grant': 'gave an account platform admin access',
+
+  'salon_business.approve': 'approved a salon',
+  'salon_business.request_changes': 'asked a salon for changes',
+  'salon_business.reject': 'rejected a salon',
+  'salon_business.suspend': 'suspended a salon',
+  'salon_business.reinstate': 'reinstated a salon',
+  'salon_business.register': 'registered a salon',
+  'salon_business.resubmit': 'sent a salon for review again',
+  'salon_business.update': 'changed the salon details',
+  'salon_business.image.update': 'changed a salon photo',
+  'salon_business.image.delete': 'removed a salon photo',
+
+  'salon_branch.create': 'added a branch',
+  'salon_branch.update': 'changed a branch',
+  'salon_branch.publish': 'published a branch',
+  'salon_branch.unpublish': 'took a branch offline',
+  'branch_schedule.update': 'changed the opening hours',
+  'branch_special_day.set': 'set a special day',
+  'branch_special_day.delete': 'removed a special day',
+  'booking_policy.update': 'changed the booking rules',
+
+  'salon_invitation.create': 'invited someone to the team',
+  'salon_invitation.revoke': 'cancelled an invitation',
+  'salon_membership.join': 'joined a team',
+  'salon_membership.change': 'changed someone\'s role or branches',
+  'salon_membership.suspend': 'blocked a team member',
+  'salon_membership.reactivate': 'unblocked a team member',
+  'salon_membership.remove': 'removed a team member',
+  'staff.create': 'added a staff profile',
+  'staff.schedule_profile.create': 'added a staff profile',
+  'staff.update': 'changed a staff profile',
+  'staff.activate': 'activated a staff profile',
+  'staff.deactivate': 'deactivated a staff profile',
+  'staff.working_hours': 'changed working hours',
+  'staff.time_off.create': 'added time off',
+  'staff.time_off.delete': 'removed time off',
+
+  'service.create': 'added a service',
+  'service.update': 'changed a service',
+  'service.activate': 'activated a service',
+  'service.deactivate': 'deactivated a service',
+  'service.image.update': 'changed a service photo',
+  'service.image.delete': 'removed a service photo',
+  'salon_service.create': 'added a service',
+  'salon_service.update': 'changed a service',
+  'salon_service.deactivate': 'deactivated a service',
+  'service_category.create': 'added a service category',
+  'service_category.update': 'changed a service category',
+  'service_category.deactivate': 'deactivated a service category',
+  'branch_service.offer': 'offered a service at a branch',
+  'branch_service.update': 'changed a service at a branch',
+  'branch_service.deactivate': 'stopped offering a service at a branch',
+  'staff_service_eligibility.create': 'linked a service to a team member',
+  'staff_service_eligibility.update': 'changed a service link of a team member',
+  'staff_service_eligibility.deactivate': 'unlinked a service from a team member',
+
+  'booking.create': 'made a booking',
+  'booking.cancel': 'cancelled a booking',
+  'booking.keep': 'kept a booking after a schedule change',
+  'booking.reschedule': 'moved a booking',
+  'booking.reschedule.request': 'asked to move a booking',
+  'booking.reschedule.approve': 'agreed to move a booking',
+  'booking.reschedule.reject': 'refused to move a booking',
+  'review.create': 'wrote a review',
+  'review.report': 'reported a review',
+
+  'tenant.access': 'opened a salon\'s data',
+  'user.avatar.update': 'changed their profile photo',
+  'user.avatar.delete': 'removed their profile photo',
+  'user.password_reset': 'reset their password',
+};
+
+const BOOKING_STATUS: Record<string, string> = {
+  confirmed: 'confirmed a booking',
+  rejected: 'rejected a booking',
+  checked_in: 'checked a customer in',
+  in_progress: 'started a visit',
+  completed: 'completed a visit',
+  no_show: 'marked a customer as no show',
+  cancelled: 'cancelled a booking',
+  expired: 'let a booking request expire',
+};
+
+export function activityLabel(action: string): string {
+  const status = /^booking\.(?:staff-)?status\.(.+)$/.exec(action)?.[1];
+  return LABELS[action] ?? (status && BOOKING_STATUS[status.toLowerCase().replaceAll('-', '_')]) ?? action;
+}

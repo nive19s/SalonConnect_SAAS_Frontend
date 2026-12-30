@@ -11,13 +11,11 @@ const SHOWN = 5;
 export default function BookingRequests({ salonId }: { salonId: string }) {
   const { data } = useQuery({
     queryKey: ['salon-bookings', salonId, 'requests'],
-    queryFn: () => bookingsApi.listForSalon(salonId, { status: 'PENDING', size: 100 }),
+    queryFn: () => bookingsApi.listForSalon(salonId, { status: 'PENDING', order: 'SOONEST_FIRST', size: SHOWN }),
     refetchInterval: 60_000,
   });
   if (!data?.totalItems) return null;
-  const first = [...data.items]
-    .sort((a, b) => (a.expiresAt ?? a.startsAt).localeCompare(b.expiresAt ?? b.startsAt))
-    .slice(0, SHOWN);
+  const first = data.items;
 
   return (
     <section aria-labelledby="booking-requests" className="border border-ink bg-paper p-5">

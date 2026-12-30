@@ -34,7 +34,17 @@ export default function DashboardPage() {
   const members = useQuery({
     queryKey: ['members', membership.salonBusinessId],
     queryFn: () => membersApi.listMembers(membership.salonBusinessId),
-    enabled: can('MANAGE_STAFF_SCHEDULES'),
+    enabled: can('MANAGE_STAFF_SCHEDULES') || can('MANAGE_MEMBERS'),
+  });
+  const invitations = useQuery({
+    queryKey: ['member-invitations', membership.salonBusinessId],
+    queryFn: () => membersApi.listInvitations(membership.salonBusinessId),
+    enabled: can('MANAGE_MEMBERS'),
+  });
+  const services = useQuery({
+    queryKey: ['services', membership.salonBusinessId, false],
+    queryFn: () => catalogueApi.listServices(membership.salonBusinessId),
+    enabled: can('MANAGE_CATALOGUE'),
   });
   const manageableBranches = (branches.data ?? []).filter((branch) =>
     branch.status === 'ACTIVE'
@@ -68,6 +78,10 @@ export default function DashboardPage() {
   const activeStaffIds = new Set((members.data ?? [])
     .filter((member) => member.role === 'STAFF' && member.status === 'ACTIVE')
     .map((member) => member.userId));
+  const hasServices = (services.data?.length ?? 0) > 0;
+  // An invitation nobody has answered yet counts too: the owner has done their part.
+  const hasInvitedSomeone = (invitations.data?.length ?? 0) > 0
+    || (members.data ?? []).some((member) => member.role !== 'OWNER' && member.status !== 'REVOKED');
   const hasServiceAssignments = eligibilityQueries.some((query) =>
     query.data?.some((eligibility) => activeStaffIds.has(eligibility.staffUserId))) ?? false;
   const hasBranchOpeningHours = branchScheduleQueries.some((query) =>
@@ -82,8 +96,8 @@ export default function DashboardPage() {
     { label: 'Register your salon', needs: 'MANAGE_BUSINESS', state: 'done' },
     { label: 'Approval by Glamora', needs: 'MANAGE_BUSINESS', state: salon.status === 'ACTIVE' ? 'done' : 'waiting', note: salon.status === 'ACTIVE' ? undefined : status.title },
     { label: 'Add a branch', needs: 'MANAGE_BRANCHES', state: branches.data && branches.data.length > 0 ? 'done' : 'todo', to: '/salon/branches' },
-    { label: 'Add services', needs: 'MANAGE_CATALOGUE', state: 'todo', to: '/salon/services' },
-    { label: 'Invite team members', needs: 'MANAGE_MEMBERS', state: 'todo', to: '/salon/team' },
+    { label: 'Add services', needs: 'MANAGE_CATALOGUE', state: hasServices ? 'done' : 'todo', to: '/salon/services' },
+    { label: 'Invite team members', needs: 'MANAGE_MEMBERS', state: hasInvitedSomeone ? 'done' : 'todo', to: '/salon/team' },
     { label: 'Link services to staff', needs: 'MANAGE_STAFF_SCHEDULES', state: hasServiceAssignments ? 'done' : 'todo', to: '/salon/staff#service-links' },
     { label: 'Set branch opening hours', needs: 'MANAGE_STAFF_SCHEDULES', state: hasBranchOpeningHours ? 'done' : 'todo', to: '/salon/schedule' },
     { label: 'Set staff working hours', needs: 'MANAGE_STAFF_SCHEDULES', state: hasWorkingHours ? 'done' : 'todo', to: '/salon/schedule' },
@@ -103,11 +117,13 @@ export default function DashboardPage() {
       {can('MANAGE_BOOKINGS') && <BookingRequests salonId={salon.id} />}
       {can('MANAGE_STAFF_SCHEDULES') && (
         members.isError
+        || invitations.isError
+        || services.isError
         || eligibilityQueries.some((query) => query.isError)
         || branchScheduleQueries.some((query) => query.isError)
         || workingHoursQueries.some((query) => query.isError)
       ) && (
-        <Notice>We could not load staff setup progress. Please try again.</Notice>
+        <Notice>We could not load all of your setup progress. Please try again.</Notice>
       )}
 
       {tasks.length > 0 ? (

@@ -26,9 +26,10 @@ export interface RequestOptions extends Omit<RawOptions, 'token'> {
   auth?: boolean;
 }
 
-async function rawFetch<T>(path: string, opts: RawOptions): Promise<T> {
+/** Sends a request. Throws an ApiError unless the API answered with success. */
+async function send(path: string, opts: RawOptions, accept = 'application/json'): Promise<Response> {
   const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: accept };
   if (opts.body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
@@ -46,13 +47,13 @@ async function rawFetch<T>(path: string, opts: RawOptions): Promise<T> {
     throw new ApiError(0, 'NETWORK_ERROR', 'Network error');
   }
 
-  if (res.status === 204) return undefined as T;
+  if (!res.ok) throw toApiError(res.status, safeParse(await res.text()), res.headers.get('X-Correlation-Id') ?? undefined);
+  return res;
+}
 
-  const text = await res.text();
-  const json: unknown = text ? safeParse(text) : undefined;
-
-  if (!res.ok) throw toApiError(res.status, json, res.headers.get('X-Correlation-Id') ?? undefined);
-  return json as T;
+async function rawFetch<T>(path: string, opts: RawOptions): Promise<T> {
+  const res = await send(path, opts);
+  return (res.status === 204 ? undefined : safeParse(await res.text())) as T;
 }
 
 const safeParse = (text: string): unknown => {
@@ -106,18 +107,25 @@ async function runRefresh(): Promise<boolean> {
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { auth = true, ...rest } = opts;
+  if (!auth) return rawFetch<T>(path, { ...rest, token: null });
+  return withSession((token) => rawFetch<T>(path, { ...rest, token }));
+}
 
-  if (auth && tokenStore.hasRefreshToken() && tokenStore.accessExpiresSoon()) {
-    await refreshSession();
-  }
+/** Downloads a file the API makes, e.g. a CSV export. */
+export async function requestFile(path: string): Promise<Blob> {
+  // Errors come as problem details, so that has to be acceptable too.
+  const res = await withSession((token) => send(path, { token }, 'text/csv, application/problem+json, application/json'));
+  return res.blob();
+}
 
+/** Runs a call with the access token, and once more after a refresh if the API says the token is no longer valid. */
+async function withSession<T>(call: (token: string | null) => Promise<T>): Promise<T> {
+  if (tokenStore.hasRefreshToken() && tokenStore.accessExpiresSoon()) await refreshSession();
   try {
-    return await rawFetch<T>(path, { ...rest, token: auth ? tokenStore.getAccessToken() : null });
+    return await call(tokenStore.getAccessToken());
   } catch (e) {
     const expired = e instanceof ApiError && e.status === 401 && (e.code === 'INVALID_TOKEN' || e.code === 'UNAUTHENTICATED');
-    if (auth && expired && tokenStore.hasRefreshToken() && (await refreshSession())) {
-      return rawFetch<T>(path, { ...rest, token: tokenStore.getAccessToken() });
-    }
+    if (expired && tokenStore.hasRefreshToken() && (await refreshSession())) return call(tokenStore.getAccessToken());
     throw e;
   }
 }

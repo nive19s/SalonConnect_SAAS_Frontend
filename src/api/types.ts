@@ -287,6 +287,8 @@ export interface ModerationReviewItem {
   id: string;
   bookingId: string;
   salonBusinessId: string;
+  /** Only in the platform's list. */
+  salonName?: string | null;
   branchId: string;
   branchName: string;
   serviceName: string;
@@ -633,14 +635,131 @@ export interface UpcomingBookings {
   lastAt: string | null;
 }
 
-export interface PlatformSalonPage {
-  items: SalonBusiness[];
-  page: number;
-  size: number;
-  totalItems: number;
-  totalPages: number;
+// ---------------------------------------------------------------- platform admin (platform/web/PlatformDtos)
+
+export interface PlatformSalonSummary {
+  id: string;
+  displayName: string;
+  legalName: string;
+  countryCode: string;
+  status: SalonBusinessStatus;
+  statusChangedAt: string;
+  createdAt: string;
 }
 
+export interface PlatformSalonDetails {
+  id: string;
+  legalName: string;
+  displayName: string;
+  slug: string;
+  description: string | null;
+  contactEmail: string;
+  contactPhone: string;
+  countryCode: string;
+  defaultCurrency: string;
+  status: SalonBusinessStatus;
+  /** Given with the latest decision. The owner sees it too. */
+  statusReason: string | null;
+  statusChangedAt: string;
+  createdAt: string;
+  version: number;
+  displayImageUrl: string | null;
+  coverImageUrl: string | null;
+  owner: { userId: string; fullName: string | null; email: string | null };
+  branches: Pick<Branch, 'id' | 'name' | 'addressLine1' | 'addressLine2' | 'city' | 'postalCode' | 'countryCode'
+    | 'timezone' | 'status' | 'published'>[];
+  /** Newest first. */
+  history: {
+    fromStatus: SalonBusinessStatus | null;
+    toStatus: SalonBusinessStatus;
+    reason: string | null;
+    changedByUserId: string;
+    changedByName: string | null;
+    changedAt: string;
+  }[];
+}
+
+/** Statuses without bookings are left out. */
+export type BookingCounts = Partial<Record<BookingStatus, number>>;
+
+export interface PlatformOverview {
+  salons: Record<SalonBusinessStatus, number>;
+  publicBranches: number;
+  /** People who take bookings. */
+  salonStaff: number;
+  customers: { all: number; joinedRecently: number; blocked: number };
+  bookings: { today: number; upcoming: number; createdRecently: number };
+  reviewsToCheck: number;
+  /** How many days "recently" covers. */
+  recentDays: number;
+}
+
+export interface CustomerSummary {
+  id: string;
+  fullName: string;
+  maskedEmail: string;
+  maskedPhone: string | null;
+  emailVerified: boolean;
+  blocked: boolean;
+  joinedAt: string;
+  /** How many salons they work for. */
+  salonTeams: number;
+}
+
+export interface CustomerDetails extends Omit<CustomerSummary, 'salonTeams'> {
+  teams: { salonBusinessId: string; salonName: string | null; role: SalonRole }[];
+  bookings: BookingCounts;
+  upcomingBookings: number;
+  /** Newest first. */
+  history: { blocked: boolean; reason: string | null; changedByName: string | null; changedAt: string }[];
+}
+
+export interface CustomerContactDetails {
+  email: string;
+  phone: string | null;
+}
+
+/** The counts after `bookings` add up to it. */
+export interface SalonReportRow {
+  salonBusinessId: string;
+  salonName: string | null;
+  currencyCode: string;
+  bookings: number;
+  open: number;
+  completed: number;
+  cancelled: number;
+  noShow: number;
+  notAccepted: number;
+  completedValue: number;
+}
+
+export interface BookingReport {
+  from: string;
+  to: string;
+  bookings: number;
+  byStatus: BookingCounts;
+  /** Prices of completed visits, not what was paid. */
+  completedValue: { currencyCode: string; amount: number }[];
+  growth: { salonsRegistered: number; salonsApproved: number; customersJoined: number };
+  salons: PageResponse<SalonReportRow>;
+}
+
+export interface Activity {
+  id: string;
+  occurredAt: string;
+  actorUserId: string | null;
+  /** Null when the system did it, or the account no longer exists. */
+  actorName: string | null;
+  action: string;
+  /** They tried, but may not do this. */
+  denied: boolean;
+  targetType: string | null;
+  targetId: string | null;
+  targetName: string | null;
+  salonBusinessId: string | null;
+  salonName: string | null;
+  details: string | null;
+}
 
 export interface CreateSalonBookingRequest {
   branchId: string;

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { platformApi } from '@/api/platform.api';
 import { userMessage } from '@/api/errors';
-import type { SalonBusiness, UpcomingBookings } from '@/api/types';
+import type { UpcomingBookings } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Form';
 import Spinner from '@/components/ui/Spinner';
@@ -9,7 +9,7 @@ import { formatBookingDate } from '@/lib/format';
 
 /** Second step of suspending a salon: what happens to the bookings it already has (J13). */
 export default function SuspendSalon({ salon, hasReason, saving, onConfirm, onBack }: {
-  salon: SalonBusiness;
+  salon: { id: string; displayName: string };
   hasReason: boolean;
   saving: boolean;
   onConfirm: () => void;
