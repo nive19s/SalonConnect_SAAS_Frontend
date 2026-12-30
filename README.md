@@ -27,8 +27,8 @@ on macOS/Linux; see the backend README). Without it, the public marketplace stil
 | Verify email, forgot and reset password | **Real API** |
 | Salon members, invitations, invitation acceptance | **Real API**; the API emails the invitation link |
 | Platform salon review actions | **Real API**; requires `PLATFORM_ADMIN` |
-| Marketplace, salon pages, booking flow, my appointments | Mock (`src/mocks/marketplaceApi.ts`) until public discovery and booking APIs ship |
-| Calendar, appointments, beautician schedules, reports and customer administration | Placeholder; backend APIs are not available yet |
+| Marketplace, salon pages, booking flow, my appointments | **Real API** |
+| Salon calendar, appointments, beautician schedules, reports and customer administration | **Real API** |
 
 See `docs/BACKEND_GAPS.md` for what the backend still needs.
 
@@ -109,7 +109,7 @@ in `src/data/media.js`; it is skipped for reduced-motion and Data Saver visitors
 
 ## Remaining backend dependencies
 
-Public salon search/profiles, staff schedules, availability, bookings, payments, email verification, and password reset are not available in the backend yet. The related public marketplace and booking flows remain mocked; account appointments, calendar, and scheduling screens remain placeholders. Keep these flows clearly marked as demo/unavailable until their APIs ship.
+Online payments, disputes and in-app messages have no backend yet. `docs/BACKEND_GAPS.md` has the full list.
 
 ## Next steps
 

@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { BookingPolicy, BookingRecord, BookingStatus, CreateBookingRequest, CreateSalonBookingRequest, PageResponse } from './types';
+import type { BookingPolicy, BookingRecord, BookingStatus, CreateBookingRequest, CreateSalonBookingRequest, PageResponse, PublicAvailability, SalonCalendar } from './types';
 
 export type SalonBookingAction = 'confirm' | 'reject' | 'check-in' | 'start' | 'complete' | 'no-show' | 'cancel';
 
@@ -66,6 +66,12 @@ export const bookingsApi = {
     request<PageResponse<BookingRecord>>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings${qs(filters)}`),
   listAllForSalon: (salonId: string, filters: Omit<SalonBookingFilters, 'page' | 'size'>) =>
     everyPage((page, size) => bookingsApi.listForSalon(salonId, { ...filters, page, size })),
+  /** Both dates included, at most seven days. */
+  getCalendar: (salonId: string, branchId: string, from: string, to: string) =>
+    request<SalonCalendar>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/branches/${encodeURIComponent(branchId)}/calendar?${new URLSearchParams({ from, to })}`),
+  /** Times this booking can move to. The time it takes now counts as free. */
+  getFreeTimes: (salonId: string, bookingId: string, date: string, staffUserId?: string) =>
+    request<PublicAvailability>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}/free-times?${new URLSearchParams({ date, ...(staffUserId ? { staffUserId } : {}) })}`),
   getForSalon: (salonId: string, bookingId: string) =>
     request<BookingRecord>(`/api/v1/salon-businesses/${encodeURIComponent(salonId)}/bookings/${encodeURIComponent(bookingId)}`),
   action: (salonId: string, bookingId: string, action: SalonBookingAction, reason?: string) =>

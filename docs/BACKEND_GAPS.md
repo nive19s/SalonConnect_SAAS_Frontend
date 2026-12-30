@@ -26,7 +26,7 @@ The backend emails account links, invitations, salon decisions and booking messa
 
 ## Remaining work, in priority order
 
-1. **Booking operations polish:** richer calendar UX (drag/drop). The calendar shows at most 100 bookings, because the API returns no more per page.
+1. **Salon insight:** reports for one salon, and one page per customer with their visits at that salon.
 2. **Manager stylist assignment:** expose existing branch-specific staff/service eligibility APIs in the salon management UI where still missing.
 3. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
 4. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.
