@@ -1,15 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { bookingsApi } from '@/api/bookings.api';
-import { userMessage } from '@/api/errors';
-import { marketplaceApi } from '@/api/marketplace.api';
 import type { AffectedBooking, BookingProblem, BookingRecord } from '@/api/types';
 import Button from '@/components/ui/Button';
-import { Notice, SelectField, TextField } from '@/components/ui/Form';
-import Spinner from '@/components/ui/Spinner';
-import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
-import { todayInZone } from '@/lib/dates';
+import { Notice, TextField } from '@/components/ui/Form';
 import { formatBookingDate, formatSlotTime } from '@/lib/format';
+import MoveBookingForm from './MoveBookingForm';
 import type { BookingClash } from './useBookingClash';
 
 type Choice = 'keep' | 'cancel' | 'move';
@@ -184,83 +178,18 @@ function ClashRow({ salonId, item, movedTo, movedInVain, choice, disabled, onCho
           ))}
         </fieldset>
       )}
-      {!movedTo && choice === 'move' && <MoveForm salonId={salonId} item={item} disabled={disabled} onMoved={onMoved} />}
+      {!movedTo && choice === 'move' && (
+        <MoveBookingForm
+          salonId={salonId}
+          booking={booking}
+          without={item.problems.includes('STAFF_NOT_ELIGIBLE') ? booking.staffUserId : undefined}
+          // Someone else at the same time is usually what the customer minds least, unless the branch is what closes
+          suggestOther={!item.problems.includes('BRANCH_CLOSED')}
+          disabled={disabled}
+          hint="Your change isn't saved yet, so times it takes away are still shown."
+          onMoved={onMoved}
+        />
+      )}
     </li>
-  );
-}
-
-function MoveForm({ salonId, item, disabled, onMoved }: {
-  salonId: string;
-  item: AffectedBooking;
-  disabled: boolean;
-  onMoved: (booking: BookingRecord) => void;
-}) {
-  const { booking, problems } = item;
-  const [chosenPerson, setChosenPerson] = useState<string | null>(null);
-  const [startsAt, setStartsAt] = useState<string | null>(null);
-
-  const staffQuery = useQuery({
-    queryKey: ['bookable-staff', booking.salonSlug, booking.branchId, booking.serviceId],
-    queryFn: ({ signal }) => marketplaceApi.getBookableStaff(booking.salonSlug, booking.branchId, booking.serviceId, signal),
-  });
-  const people = (staffQuery.data ?? [])
-    .filter((person) => person.id !== booking.staffUserId || !problems.includes('STAFF_NOT_ELIGIBLE'));
-  // Someone else at the same time is usually what the customer minds least, unless the branch is what closes.
-  const suggested = problems.includes('BRANCH_CLOSED')
-    ? people.find((person) => person.id === booking.staffUserId) ?? people[0]
-    : people.find((person) => person.id !== booking.staffUserId) ?? people[0];
-  const personId = chosenPerson ?? suggested?.id;
-
-  const move = useMutation({
-    mutationFn: (command: { staffUserId: string; startsAt: string }) => bookingsApi.reschedule(salonId, booking.id, {
-      branchId: booking.branchId,
-      serviceId: booking.serviceId,
-      ...command,
-    }),
-    onSuccess: onMoved,
-  });
-
-  if (staffQuery.isLoading) return <Spinner label="Loading who can do this" />;
-  if (staffQuery.isError) return <Notice>We could not load who can do this. Please try again.</Notice>;
-  if (!personId) return <p className="text-sm">Nobody else does {booking.serviceName} here. Keep it or cancel it instead.</p>;
-
-  const day = Temporal.Instant.from(booking.startsAt).toZonedDateTimeISO(booking.branchTimezone).toPlainDate().toString();
-  const today = todayInZone(booking.branchTimezone);
-
-  return (
-    <div className="space-y-4 border border-line p-4">
-      <SelectField
-        label="With"
-        name={`move-person-${booking.id}`}
-        value={personId}
-        disabled={disabled || move.isPending}
-        onChange={(event) => {
-          setChosenPerson(event.target.value);
-          setStartsAt(null);
-        }}
-      >
-        {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
-      </SelectField>
-      <AvailabilitySlotPicker
-        key={personId}
-        salonSlug={booking.salonSlug}
-        branchId={booking.branchId}
-        serviceId={booking.serviceId}
-        staffUserId={personId}
-        initialDate={day < today ? today : day}
-        value={startsAt}
-        onChange={setStartsAt}
-        disabled={disabled || move.isPending}
-        label="New date and time"
-        hint="Your change isn't saved yet, so times it takes away are still shown."
-      />
-      {move.isError && <Notice>{userMessage(move.error, 'We could not move this booking.')}</Notice>}
-      <Button
-        disabled={disabled || !startsAt || move.isPending}
-        onClick={() => startsAt && move.mutate({ staffUserId: personId, startsAt })}
-      >
-        {move.isPending ? 'Moving…' : 'Move booking'}
-      </Button>
-    </div>
   );
 }

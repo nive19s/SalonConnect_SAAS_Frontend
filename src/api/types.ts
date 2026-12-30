@@ -604,6 +604,54 @@ export interface BookingRecord {
   history: BookingStatusHistoryEntry[];
 }
 
+/** A stretch of real time, as instants. */
+export interface CalendarTime {
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface CalendarDay {
+  date: string;
+  /** Empty when the branch is closed. */
+  open: CalendarTime[];
+  /** Other hours than usual, or closed, on this date only. */
+  special: boolean;
+  note: string | null;
+}
+
+export interface CalendarPerson {
+  staffUserId: string;
+  name: string;
+  title: string | null;
+  /** False for someone who has bookings here but no longer works at this branch. */
+  onTeam: boolean;
+  /** Without weekly hours nobody can book them. */
+  hoursSet: boolean;
+  /** Ids of the services they may do here. */
+  services: string[];
+  working: CalendarTime[];
+  timeOff: CalendarTime[];
+  /** Taken by bookings at another branch. */
+  elsewhere: CalendarTime[];
+}
+
+export interface CalendarBooking {
+  booking: BookingRecord;
+  /** The visit plus the gaps before and after it; null once the visit is over and the time is free again. */
+  held: CalendarTime | null;
+  reachableByEmail: boolean;
+}
+
+/** One branch for up to a week, read at one moment. */
+export interface SalonCalendar {
+  branchId: string;
+  timezone: string;
+  slotIntervalMinutes: number;
+  days: CalendarDay[];
+  people: CalendarPerson[];
+  bookings: CalendarBooking[];
+}
+
 /** Why a booking no longer fits after a schedule change. */
 export type BookingProblem =
   | 'SERVICE_NOT_OFFERED'

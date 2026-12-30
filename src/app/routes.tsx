@@ -35,7 +35,7 @@ const BranchesPage = lazy(() => import('@/features/salon-admin/BranchesPage'));
 const ReviewsPage = lazy(() => import('@/features/salon-admin/ReviewsPage'));
 const SettingsPage = lazy(() => import('@/features/salon-admin/SettingsPage'));
 const adminPlaceholders = () => import('@/features/salon-admin/placeholders');
-const CalendarPage = named(adminPlaceholders, 'CalendarPage');
+const CalendarPage = lazy(() => import('@/features/salon-admin/calendar/CalendarPage'));
 const AppointmentsAdminPage = named(adminPlaceholders, 'AppointmentsAdminPage');
 const ServicesPage = lazy(() => import('@/features/salon-admin/ServicesPage'));
 const SchedulePage = lazy(() => import('@/features/salon-admin/SchedulePage'));
