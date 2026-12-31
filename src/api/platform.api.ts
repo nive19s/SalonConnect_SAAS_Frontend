@@ -3,11 +3,16 @@ import type {
   Activity,
   BookingReport,
   BookingStatus,
+  ComplaintOutcome,
+  ComplaintReaders,
+  ComplaintStatus,
   ContactDetails,
   CustomerDetails,
   CustomerSummary,
   PageResponse,
   PlatformBooking,
+  PlatformComplaint,
+  PlatformComplaintSummary,
   PlatformOverview,
   PlatformSalonDetails,
   PlatformSalonSummary,
@@ -26,6 +31,17 @@ export interface ReportFilters {
   to: string;
   salonBusinessId?: string;
   status?: BookingStatus;
+}
+
+export interface ComplaintFilters {
+  status?: ComplaintStatus;
+  handlerUserId?: string;
+  /** Only those nobody takes care of yet. */
+  unhandledOnly?: boolean;
+  salonBusinessId?: string;
+  /** Part of the booking reference. */
+  reference?: string;
+  page?: number;
 }
 
 export interface ActivityFilters {
@@ -78,7 +94,21 @@ export const platformApi = {
   bookingReport: (filters: ReportFilters & { page?: number }) =>
     request<BookingReport>(`${ROOT}/reports/bookings${query({ ...filters, timezone: Temporal.Now.timeZoneId() })}`),
   exportBookingReport: ({ from, to, salonBusinessId, status }: ReportFilters) =>
-    requestFile(`${ROOT}/reports/bookings/export${query({ from, to, salonBusinessId, status })}`),
+    requestFile(`${ROOT}/reports/bookings/export${query({ from, to, salonBusinessId, status })}`, 'text/csv'),
+
+  searchComplaints: (filters: ComplaintFilters) =>
+    request<PageResponse<PlatformComplaintSummary>>(`${ROOT}/complaints${query(filters)}`),
+  getComplaint: (complaintId: string) => request<PlatformComplaint>(`${ROOT}/complaints/${encodeURIComponent(complaintId)}`),
+  complaintPhotoPath: (complaintId: string, photoId: string) => `${ROOT}/complaints/${complaintId}/photos/${photoId}`,
+  /** Who can be given a complaint. */
+  complaintHandlers: () => request<{ userId: string; fullName: string }[]>(`${ROOT}/complaint-handlers`),
+  writeInComplaint: (complaintId: string, text: string, to: Exclude<ComplaintReaders, 'NOBODY'>) =>
+    request<PlatformComplaint>(`${ROOT}/complaints/${complaintId}/messages`, { method: 'POST', body: { text, to } }),
+  /** Null for nobody. */
+  changeComplaintHandler: (complaintId: string, userId: string | null) =>
+    request<PlatformComplaint>(`${ROOT}/complaints/${complaintId}/handler`, { method: 'PUT', body: { userId } }),
+  closeComplaint: (complaintId: string, outcome: ComplaintOutcome, reason: string) =>
+    request<PlatformComplaint>(`${ROOT}/complaints/${complaintId}/close`, { method: 'POST', body: { outcome, reason } }),
 
   activity: (filters: ActivityFilters) => request<PageResponse<Activity>>(`${ROOT}/activity${query(filters)}`),
 

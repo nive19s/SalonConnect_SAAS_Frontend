@@ -19,6 +19,7 @@ const NAV: (PortalNavItem & { also: TeamRole[] })[] = [
   { label: 'Overview', to: '/platform', end: true, also: ['PLATFORM_SUPPORT', 'PLATFORM_FINANCE'] },
   { label: 'Salons', to: '/platform/salons', also: ['PLATFORM_SUPPORT', 'PLATFORM_FINANCE'] },
   { label: 'Reviews', to: '/platform/reviews', also: ['PLATFORM_SUPPORT'] },
+  { label: 'Complaints', to: '/platform/complaints', also: ['PLATFORM_SUPPORT'] },
   { label: 'Bookings', to: '/platform/bookings', also: ['PLATFORM_SUPPORT'] },
   { label: 'Customers', to: '/platform/customers', also: ['PLATFORM_SUPPORT'] },
   { label: 'Reports', to: '/platform/reports', also: ['PLATFORM_FINANCE'] },

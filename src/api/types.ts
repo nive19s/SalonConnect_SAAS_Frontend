@@ -740,6 +740,8 @@ export interface PlatformOverview {
   customers: { all: number; joinedRecently: number; blocked: number };
   bookings: { today: number; upcoming: number; createdRecently: number };
   reviewsToCheck: number;
+  /** The salon answered, or did not answer in time. */
+  complaintsToHandle: number;
   /** How many days "recently" covers. */
   recentDays: number;
 }
@@ -793,6 +795,8 @@ export interface PlatformBooking {
   customerName: string;
   maskedEmail: string | null;
   maskedPhone: string | null;
+  /** Null when no problem was reported. */
+  complaintId: string | null;
   /** Oldest first. */
   history: {
     toStatus: BookingStatus;
@@ -852,6 +856,95 @@ export interface Activity {
   salonBusinessId: string | null;
   salonName: string | null;
   details: string | null;
+}
+
+// ---------------------------------------------------------------- complaints
+
+export type ComplaintStatus = 'WAITING_FOR_SALON' | 'WITH_SUPPORT' | 'CLOSED';
+export type ComplaintReason = 'RESULT' | 'HYGIENE' | 'BEHAVIOUR' | 'PRICE' | 'TIME' | 'OTHER';
+export type ComplaintOutcome = 'SOLVED_WITH_SALON' | 'FOR_CUSTOMER' | 'FOR_SALON' | 'NOT_CLEAR' | 'WITHDRAWN';
+export type ComplaintSide = 'CUSTOMER' | 'SALON' | 'GLAMORA';
+/** Who can read a message, besides Glamora. */
+export type ComplaintReaders = 'BOTH' | 'CUSTOMER' | 'SALON' | 'NOBODY';
+
+export interface ComplaintEntry {
+  id: string;
+  kind: 'MESSAGE' | 'NO_ANSWER' | 'HANDLER' | 'CLOSED';
+  /** Null when it happened by itself. */
+  from: ComplaintSide | null;
+  /** Glamora sees every name, a salon only those of its own team, a customer none. */
+  authorName: string | null;
+  readers: ComplaintReaders;
+  text: string | null;
+  at: string;
+}
+
+interface ComplaintBase {
+  id: string;
+  bookingReference: string;
+  status: ComplaintStatus;
+  reason: ComplaintReason;
+  customerName: string;
+  branchName: string;
+  branchTimezone: string;
+  serviceName: string;
+  visitAt: string;
+  createdAt: string;
+  /** Until when the salon can answer before Glamora steps in. */
+  answerBy: string;
+  salonAnsweredAt: string | null;
+  outcome: ComplaintOutcome | null;
+  closedAt: string | null;
+}
+
+interface ComplaintContent<Entry extends ComplaintEntry> {
+  staffName: string;
+  description: string;
+  /** The customer and the salon can read it too. */
+  closingReason: string | null;
+  photos: { id: string; addedAt: string }[];
+  /** Oldest first, without what this reader may not see. */
+  history: Entry[];
+}
+
+export interface SalonComplaintSummary extends ComplaintBase {
+  staffName: string;
+}
+
+/** A case as the customer or the salon sees it. */
+export interface Complaint extends ComplaintBase, ComplaintContent<ComplaintEntry> {
+  bookingId: string;
+  salonName: string;
+}
+
+export interface BookingComplaint {
+  canReport: boolean;
+  /** Null when they can, or already did. */
+  notPossibleBecause: string | null;
+  reportUntil: string;
+  /** How long the salon gets to answer. */
+  answerHours: number;
+  maxPhotos: number;
+  complaint: Complaint | null;
+}
+
+export interface PlatformComplaintSummary extends ComplaintBase {
+  statusChangedAt: string;
+  salonBusinessId: string;
+  salonName: string;
+  /** Who takes care of it at Glamora; null when nobody does yet. */
+  handlerUserId: string | null;
+  handlerName: string | null;
+}
+
+export interface PlatformComplaintEntry extends ComplaintEntry {
+  /** With HANDLER: who took it over; null for nobody. */
+  handlerName: string | null;
+}
+
+export interface PlatformComplaint extends PlatformComplaintSummary, ComplaintContent<PlatformComplaintEntry> {
+  /** Null for Glamora's own staff. */
+  customerUserId: string | null;
 }
 
 export interface CreateSalonBookingRequest {

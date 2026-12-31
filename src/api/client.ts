@@ -111,10 +111,10 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   return withSession((token) => rawFetch<T>(path, { ...rest, token }));
 }
 
-/** Downloads a file the API makes, e.g. a CSV export. */
-export async function requestFile(path: string): Promise<Blob> {
+/** Downloads a file that needs a sign-in, e.g. a CSV export or a private photo. */
+export async function requestFile(path: string, accept: string): Promise<Blob> {
   // Errors come as problem details, so that has to be acceptable too.
-  const res = await withSession((token) => send(path, { token }, 'text/csv, application/problem+json, application/json'));
+  const res = await withSession((token) => send(path, { token }, `${accept}, application/problem+json, application/json`));
   return res.blob();
 }
 

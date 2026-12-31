@@ -42,11 +42,11 @@ See `docs/BACKEND_GAPS.md` for what the backend still needs.
 | `/accept-invitation` | signed in | Accept a salon membership invitation |
 | `/register-salon` | everyone | Salon registration wizard (saves a draft) |
 | `/dashboard` | signed in | Role-aware dashboard entry; lets members choose a salon |
-| `/account` `/account/appointments` | signed in | Profile and appointments |
-| `/salon/*` | salon owners, managers and receptionists; menu filtered by role | Salon dashboard, branches, settings, services and team |
+| `/account` `/account/appointments` | signed in | Profile and appointments; `/account/appointments/:id/problem` reports a problem and follows it |
+| `/salon/*` | salon owners, managers and receptionists; menu filtered by role | Salon dashboard, branches, settings, services, team and complaints |
 | `/staff/*` | STAFF members | Staff schedule placeholders |
 | `/salon-admin/*` `/beautician/*` | legacy route aliases | Redirect to the role-based salon or staff portal |
-| `/platform/*` | Glamora's own team; menu filtered by role | Overview, salon approval, review moderation, booking lookup, customers, reports, activity log and team |
+| `/platform/*` | Glamora's own team; menu filtered by role | Overview, salon approval, review moderation, complaints, booking lookup, customers, reports, activity log and team |
 | `/privacy` `/terms` | everyone | Privacy notice and terms (drafts, see below) |
 
 ## Legal pages
@@ -59,6 +59,7 @@ See `docs/BACKEND_GAPS.md` for what the backend still needs.
    - Reviews show the customer's full name and photo to everyone.
    - Customers a salon books in itself never see the notice.
    - Agreeing to the terms at sign-up isn't recorded.
+   - A reported problem and its photos can say something about health. Is extra consent needed, and how long may we keep them?
 3. Set `effectiveDate` and `approved`.
 
 The duty to inform people (Personal Data Protection Act No. 9 of 2022, section 11 and Schedule V) starts on 1 January
@@ -72,7 +73,7 @@ src/
   api/        Typed API client: fetch wrapper, token refresh, error parsing, DTO types, endpoints
   app/        App shell and the route table (every area is lazy-loaded)
   pages/      Thin route components
-  features/   auth, account, salon-registration, salon-admin, platform, home, salons, booking
+  features/   auth, account, salon-registration, salon-admin, platform, complaints, home, salons, booking
   components/ ui (Button, Form, Img...), layout (public site), portal (staff shell), motion
   mocks/      Fake marketplace API, replaced module by module as the backend ships
   hooks/ lib/ data/ config/ types/ styles/
@@ -85,6 +86,7 @@ src/
 - A 401 with `INVALID_TOKEN` triggers one refresh and one retry. If the refresh is rejected the session ends and the UI returns to logged-out.
 - Errors are RFC 9457 problem details. `ApiError` carries `code`, `fieldErrors` and `correlationId`; forms put field errors on the matching inputs.
 - Every create call sends an `Idempotency-Key`. The salon wizard keeps the same key across retries.
+- Private photos (complaints) need the token, so an `<img>` can't load them: `PrivatePhotos` fetches them with `requestFile` and shows them from memory.
 - `npm run gen:api` generates `src/api/schema.d.ts` from the running API's OpenAPI document; migrate `src/api/types.ts` to it over time.
 
 ## Images and video
@@ -109,7 +111,7 @@ in `src/data/media.js`; it is skipped for reduced-motion and Data Saver visitors
 
 ## Remaining backend dependencies
 
-Online payments, disputes and in-app messages have no backend yet. `docs/BACKEND_GAPS.md` has the full list.
+Online payments and in-app messages have no backend yet. `docs/BACKEND_GAPS.md` has the full list.
 
 ## Next steps
 
