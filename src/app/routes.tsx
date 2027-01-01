@@ -28,11 +28,14 @@ const AccountLayout = named(accountPages, 'AccountLayout');
 const ProfilePage = named(accountPages, 'ProfilePage');
 const AppointmentsPage = named(accountPages, 'AppointmentsPage');
 const AppointmentDetailPage = named(accountPages, 'AppointmentDetailPage');
+const ProblemPage = named(accountPages, 'ProblemPage');
 
 const SalonAdminLayout = lazy(() => import('@/features/salon-admin/SalonAdminLayout'));
 const DashboardPage = lazy(() => import('@/features/salon-admin/DashboardPage'));
 const BranchesPage = lazy(() => import('@/features/salon-admin/BranchesPage'));
 const ReviewsPage = lazy(() => import('@/features/salon-admin/ReviewsPage'));
+const SalonComplaints = lazy(() => import('@/features/salon-admin/ComplaintsPage'));
+const SalonComplaint = lazy(() => import('@/features/salon-admin/ComplaintPage'));
 const SettingsPage = lazy(() => import('@/features/salon-admin/SettingsPage'));
 const adminPlaceholders = () => import('@/features/salon-admin/placeholders');
 const CalendarPage = lazy(() => import('@/features/salon-admin/calendar/CalendarPage'));
@@ -58,6 +61,8 @@ const PlatformCustomer = lazy(() => import('@/features/platform/CustomerDetailPa
 const PlatformReports = lazy(() => import('@/features/platform/ReportsPage'));
 const PlatformActivity = lazy(() => import('@/features/platform/ActivityPage'));
 const PlatformBookings = lazy(() => import('@/features/platform/BookingLookupPage'));
+const PlatformComplaints = lazy(() => import('@/features/platform/ComplaintsPage'));
+const PlatformComplaint = lazy(() => import('@/features/platform/ComplaintPage'));
 const PlatformTeam = lazy(() => import('@/features/platform/TeamPage'));
 
 function LegacyPortalRedirect({ from, to }: { from: string; to: string }) {
@@ -90,6 +95,7 @@ export default function AppRoutes() {
             <Route index element={<ProfilePage />} />
             <Route path="appointments" element={<AppointmentsPage />} />
             <Route path="appointments/:bookingId" element={<AppointmentDetailPage />} />
+            <Route path="appointments/:bookingId/problem" element={<ProblemPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -113,6 +119,8 @@ export default function AppRoutes() {
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="branches" element={<BranchesPage />} />
           <Route path="reviews" element={<ReviewsPage />} />
+          <Route path="complaints" element={<SalonComplaints />} />
+          <Route path="complaints/:complaintId" element={<SalonComplaint />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         {/* Outside the layout: a redirect inside it would clash with the layout adding the salon to the address */}
@@ -139,6 +147,8 @@ export default function AppRoutes() {
           <Route path="salons" element={<PlatformSalons />} />
           <Route path="salons/:salonId" element={<PlatformSalon />} />
           <Route path="reviews" element={<PlatformReviews />} />
+          <Route path="complaints" element={<PlatformComplaints />} />
+          <Route path="complaints/:complaintId" element={<PlatformComplaint />} />
           <Route path="customers" element={<PlatformCustomers />} />
           <Route path="customers/:customerId" element={<PlatformCustomer />} />
           <Route path="reports" element={<PlatformReports />} />

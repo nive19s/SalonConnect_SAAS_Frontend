@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn';
 import type { SalonPermission } from '@/lib/permissions';
 import { useActiveSalon } from './ActiveSalon';
 import BookingRequests from './BookingRequests';
+import OpenComplaints from './OpenComplaints';
 import ReviewStatus, { STATUS_TEXT } from './ReviewStatus';
 
 interface Task {
@@ -115,6 +116,7 @@ export default function DashboardPage() {
       {/* Once approved, this only points to the checklist */}
       {(tasks.length > 0 || salon.status !== 'ACTIVE') && <ReviewStatus salon={salon} />}
       {can('MANAGE_BOOKINGS') && <BookingRequests salonId={salon.id} />}
+      {can('MANAGE_COMPLAINTS') && <OpenComplaints salonId={salon.id} />}
       {can('MANAGE_STAFF_SCHEDULES') && (
         members.isError
         || invitations.isError

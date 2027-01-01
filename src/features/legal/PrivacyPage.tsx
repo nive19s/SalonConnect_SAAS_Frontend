@@ -38,6 +38,13 @@ const KEPT: Kept[] = [
     howLong: 'Until you ask us to delete them.',
   },
   {
+    what: 'Problems you report',
+    details: 'What you write, your photos, the salon\'s answers, and what we decide and why.',
+    why: 'To find out what happened and settle it fairly.',
+    basis: 'Our interest in settling complaints fairly.',
+    howLong: 'As long as we need it to settle the complaint and answer questions about it later.',
+  },
+  {
     what: 'Emails we send you',
     details: 'The address and the text.',
     why: 'To tell you about your bookings and your account.',
@@ -102,13 +109,18 @@ export default function PrivacyPage() {
         <p>
           You need a name and email for an account, and also a phone number to book. Without them we can't do it.
           Your photo and the note to the salon are your choice. The salon reads the note, so only write what it needs to know,
-          for example an allergy.
+          for example an allergy. If you report a problem, you decide what you write and which photos you add. We take out hidden details,
+          such as where a photo was taken, before it leaves your device.
         </p>
       </Clause>
 
       <Clause title="Who sees it">
         <Points>
           <li><strong>The salon you book with</strong> sees your name, phone number, email, note and booking.</li>
+          <li>
+            <strong>If you report a problem,</strong> the salon's owner and managers see your report and its photos. They don't see the messages you
+            write only to Glamora. Nobody else outside Glamora sees any of it.
+          </li>
           <li><strong>Everyone</strong> can see your reviews, with your name and photo. For people who take bookings at a salon, everyone can see their name, photo and services.</li>
           <li><strong>Glamora's team</strong> sees what it needs to help you. Your contact details stay hidden until someone opens them, and we keep a record of who did.</li>
           <li>
@@ -130,7 +142,7 @@ export default function PrivacyPage() {
       </Clause>
 
       <Clause title="Decisions by computer">
-        <p>We don't make decisions about you by computer alone, and we don't build profiles of you. One thing does happen by itself: a booking request ends if the salon doesn't answer in time.</p>
+        <p>We don't make decisions about you by computer alone, and we don't build profiles of you. Two things do happen by themselves: a booking request ends if the salon doesn't answer in time, and a complaint goes to Glamora's team if the salon doesn't answer it in time.</p>
       </Clause>
 
       <Clause title="What you can ask for">

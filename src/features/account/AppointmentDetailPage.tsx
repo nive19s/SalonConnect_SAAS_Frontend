@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingsApi } from '@/api/bookings.api';
 import { newIdempotencyKey } from '@/api/client';
 import { userMessage } from '@/api/errors';
+import { complaintsApi } from '@/api/complaints.api';
 import { reviewsApi } from '@/api/reviews.api';
 import { marketplaceApi } from '@/api/marketplace.api';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -17,6 +18,7 @@ import StarRatingInput from '@/components/ui/StarRatingInput';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { Star } from '@/components/ui/Icons';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { StatusTag } from '@/features/complaints/CaseParts';
 import { AvailabilitySlotPicker } from '@/features/booking/components/AvailabilitySlotPicker';
 
 export default function AppointmentDetailPage() {
@@ -48,6 +50,11 @@ export default function AppointmentDetailPage() {
 
   const isUpcoming = (a?.status === 'CONFIRMED' || a?.status === 'PENDING')
     && Temporal.Instant.compare(a.startsAt, Temporal.Now.instant()) > 0;
+  const problemQuery = useQuery({
+    queryKey: ['booking-complaint', bookingId],
+    queryFn: () => complaintsApi.ofBooking(bookingId),
+    enabled: !!a && !isUpcoming,
+  });
   // The cutoff is for confirmed bookings; a request can always be taken back.
   const tooLate = isUpcoming && a.status === 'CONFIRMED' && !!a.changeableUntil
     && Temporal.Instant.compare(a.changeableUntil, Temporal.Now.instant()) < 0;
@@ -315,6 +322,24 @@ export default function AppointmentDetailPage() {
           ) : reviewQuery.data?.ineligibleReason ? (
             <Notice tone="info">{reviewQuery.data.ineligibleReason}</Notice>
           ) : null}
+        </section>
+      )}
+
+      {(problemQuery.data?.complaint || problemQuery.data?.canReport) && (
+        <section aria-labelledby="problem-heading" className="space-y-4 border-t border-line pt-6">
+          <h3 id="problem-heading" className="font-display text-2xl">
+            {problemQuery.data.complaint ? 'The problem you reported' : 'Did something go wrong?'}
+          </h3>
+          {problemQuery.data.complaint ? <StatusTag status={problemQuery.data.complaint.status} reader="CUSTOMER" /> : (
+            <p className="text-sm text-ash">
+              Tell {a.salonName} and Glamora about it. You can do this until {formatMoment(problemQuery.data.reportUntil, a.branchTimezone)}.
+            </p>
+          )}
+          <div>
+            <Button variant="outline" to={`/account/appointments/${a.id}/problem`}>
+              {problemQuery.data.complaint ? 'Open your report' : 'Report a problem'}
+            </Button>
+          </div>
         </section>
       )}
 

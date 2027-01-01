@@ -16,7 +16,7 @@ const ROLES = Object.keys(TEAM_ROLE_NAMES) as TeamRole[];
 /** What each role can open: see NAV in PlatformPages. */
 const ROLE_TEXT: Record<TeamRole, string> = {
   PLATFORM_ADMIN: 'Can do everything: decide on salons, block accounts, see the activity log and change this team.',
-  PLATFORM_SUPPORT: 'Helps customers and salons: finds bookings and customers, sees salons, and hides or restores reviews.',
+  PLATFORM_SUPPORT: 'Helps customers and salons: finds bookings and customers, sees salons, handles complaints, and hides or restores reviews.',
   PLATFORM_FINANCE: 'Sees salons and reports, and downloads reports. No customers or bookings by name.',
 };
 

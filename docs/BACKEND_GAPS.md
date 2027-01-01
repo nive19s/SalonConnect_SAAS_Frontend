@@ -21,6 +21,7 @@ Reviewed against the current backend API inventory.
 - Branch publication controls for salon managers; only approved salons and active published branches are public.
 - Salon member listing, invitations, invitation cancellation and acceptance; changing a member's role, job title and branches, blocking and unblocking, and removing them.
 - Platform salon review queue and approve, request-changes, reject, reopen, suspend, and reinstate actions. Suspending first shows how many upcoming bookings the salon has.
+- Complaints: customers report a problem with a visit and add photos, the salon answers, and Glamora's team handles, decides and closes the case. Each message says who can read it.
 
 The backend emails account links, invitations, salon decisions and booking messages (its README, section 4.10). With its local profile the invitation link is also shown to the salon admin.
 
@@ -29,9 +30,8 @@ The backend emails account links, invitations, salon decisions and booking messa
 1. **Salon insight:** reports for one salon, and one page per customer with their visits at that salon.
 2. **Manager stylist assignment:** expose existing branch-specific staff/service eligibility APIs in the salon management UI where still missing.
 3. **Payments:** payment intents, provider integration, webhooks, refunds and reconciliation.
-4. **Trust and support:** booking-eligible reviews, moderation, complaints and dispute workflows.
-5. **Platform operations:** disputes and policy controls. People can't change their own name or phone number, and there is no screen to export, correct or delete someone's data.
-6. **Communications:** in-app messages, notification preferences and phone verification.
+4. **Platform operations:** policy controls. People can't change their own name or phone number, and there is no screen to export, correct or delete someone's data.
+5. **Communications:** in-app messages, notification preferences and phone verification.
 
 ## Partial frontend capabilities
 

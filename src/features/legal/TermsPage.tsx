@@ -31,6 +31,16 @@ export default function TermsPage() {
         </Points>
       </Clause>
 
+      <Clause title="If something goes wrong">
+        <Points>
+          <li>You can report a problem from the time of your visit until 14 days after it. Open the appointment in your account to do so.</li>
+          <li>The salon has 3 days to answer. After that, or once it has answered, Glamora looks into it. We can ask both of you for more.</li>
+          <li>We decide on what both sides tell us, and give you both the outcome and the reason.</li>
+          <li>We can't give you money back, because you paid the salon. If you should get some back, it comes from the salon.</li>
+          <li>Tell the truth, and only add photos of your own visit. This doesn't take away any right the law gives you.</li>
+        </Points>
+      </Clause>
+
       <Clause title="Reviews">
         <p>
           You can review a visit after it took place. Write what you experienced yourself. Don't insult anyone, and don't share private details of others.
@@ -43,6 +53,7 @@ export default function TermsPage() {
           <li>You may act for the salon, and what you tell us about it is correct.</li>
           <li>We check each salon before customers can find it. We can ask for changes, say no, or suspend a salon, and we give the reason.</li>
           <li>Keep your services, prices and opening hours up to date, and keep the bookings you confirmed. If you can't, tell the customer as early as you can.</li>
+          <li>Answer complaints within 3 days. If you don't, we decide without your side. Don't treat a customer worse because they complained.</li>
           <li>Use customers' details only for their visits. Don't pass them on, and don't send advertising unless the customer agreed to it.</li>
           <li>Only give your team the access they need, and take it away when someone leaves.</li>
           <li>Glamora is free for salons at the moment. If that changes, we tell you before you have to pay anything.</li>

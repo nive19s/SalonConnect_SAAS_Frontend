@@ -19,9 +19,10 @@ export default function OverviewPage() {
     refetchInterval: 60_000,
   });
   const overview = query.data;
-  // Only what this person can do something about: an admin decides on salons, support also checks reviews.
+  // Only what this person can do something about: an admin decides on salons, support also handles complaints and checks reviews.
   const role = teamRole(useAuth().me);
   const salonsWaiting = role === 'PLATFORM_ADMIN' ? overview?.salons.PENDING_APPROVAL ?? 0 : 0;
+  const complaintsWaiting = overview?.complaintsToHandle ?? 0;
   const reviewsWaiting = overview?.reviewsToCheck ?? 0;
 
   return (
@@ -39,9 +40,11 @@ export default function OverviewPage() {
               <ul className="divide-y divide-line border border-ink bg-paper">
                 <Todo count={salonsWaiting} to="/platform/salons?status=PENDING_APPROVAL"
                   text={`${countOf(salonsWaiting, 'salon is', 'salons are')} waiting for approval`} />
+                <Todo count={complaintsWaiting} to="/platform/complaints?status=WITH_SUPPORT"
+                  text={`${countOf(complaintsWaiting, 'complaint is', 'complaints are')} waiting for Glamora`} />
                 <Todo count={reviewsWaiting} to="/platform/reviews"
                   text={`${countOf(reviewsWaiting, 'review was', 'reviews were')} reported and nobody has checked yet`} />
-                {!salonsWaiting && !reviewsWaiting && <li className="p-4 text-ash">Nothing is waiting for you.</li>}
+                {!salonsWaiting && !complaintsWaiting && !reviewsWaiting && <li className="p-4 text-ash">Nothing is waiting for you.</li>}
               </ul>
             </Section>
           )}

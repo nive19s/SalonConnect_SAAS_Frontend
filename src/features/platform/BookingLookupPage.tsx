@@ -81,6 +81,11 @@ function Booking({ booking }: { booking: PlatformBooking }) {
           {booking.bookedBySalon ? 'Made by the salon' : 'Made by the customer'} on {formatMoment(booking.createdAt, zone)}.
         </p>
       </header>
+      {booking.complaintId && (
+        <Notice tone="info">
+          The customer reported a problem with this visit. <Link to={`/platform/complaints/${booking.complaintId}`} className="link-underline font-medium">Open the complaint</Link>
+        </Notice>
+      )}
       <Visit booking={booking} />
       <Customer booking={booking} />
       <History booking={booking} />
